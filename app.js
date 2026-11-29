@@ -62,6 +62,7 @@ let filteredBooks = [];
 let currentPage = 1;
 let currentTags = [];
 let isEditing = false;
+let suppressNextAddTabReset = false;
 let currentUser = null;
 let PAGE_SIZE = 24;
 let viewMode = 'both'; // both, eng, sin
@@ -259,6 +260,7 @@ async function saveLending(lendingRecord) {
 
         lendings.push(record);
         saveLendingsToLocalStorage();
+        logActivity('lend:create', `Lent ${record.books.length} book(s) to "${record.borrower}"`);
         showToast("Lending record saved!");
         return true;
     } catch (error) {
@@ -274,10 +276,12 @@ async function markReturned(lendId, bookId = null) {
         if (typeof toggleLoginModal === 'function') toggleLoginModal(true);
         return;
     }
-    try {
-        const lending = lendings.find(l => String(l.id) === String(lendId));
-        if (!lending) return;
+    const lending = lendings.find(l => String(l.id) === String(lendId));
+    if (!lending) return;
 
+    // Snapshot before mutating so we can roll back if DB update fails
+    const prevSnapshot = JSON.parse(JSON.stringify(lending));
+    try {
         const todayStr = new Date().toISOString().split('T')[0];
 
         if (bookId !== null && bookId !== undefined) {
@@ -307,7 +311,7 @@ async function markReturned(lendId, bookId = null) {
             returnDate: lending.returnDate || null
         };
         let { error } = await supabase.from('lendings').update(updatePayload).eq('id', lendId);
-        if (error && (error.message?.includes('column') || error.code === '42703')) {
+        if (error && (error.message?.includes('column') || error.code === '42703' || error.code === 'PGRST204')) {
             updatePayload = {
                 books: lending.books,
                 status: lending.status,
@@ -320,11 +324,16 @@ async function markReturned(lendId, bookId = null) {
         }
 
         saveLendingsToLocalStorage();
+        logActivity('lend:return', bookId !== null && bookId !== undefined
+            ? `Returned book #${bookId} from "${lending.borrower}"`
+            : `Returned all books from "${lending.borrower}"`);
         showToast(bookId !== null && bookId !== undefined ? "Book marked as returned." : "All books marked as returned.");
         renderLendingPage();
         renderStats();
         renderBooks();
     } catch (error) {
+        // Rollback in-memory state on failure
+        Object.assign(lending, prevSnapshot);
         console.error("Error updating lending:", error);
         showToast("Error updating record: " + (error.message || "Unknown error"));
     }
@@ -347,6 +356,7 @@ async function deleteLendingRecord(lendId) {
         if (error) throw error;
         lendings = lendings.filter(l => String(l.id) !== String(lendId));
         saveLendingsToLocalStorage();
+        logActivity('lend:delete', `Deleted lending record ${lendId}`);
         showToast("Lending record deleted.");
         renderLendingPage();
         renderStats();
@@ -522,7 +532,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     isLoadingData = true;
     renderBooks(); // Show "Loading..." state
 
-    await initData();
+    await Promise.all([initData(), initLendings()]);
+    const hasLoadedInitialData = true;
     isLoadingData = false;
     populateFilterDropdowns();
     renderBooks();
@@ -543,7 +554,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (user) {
             document.body.classList.add('logged-in');
-            document.querySelectorAll('.auth-required').forEach(el => el.style.display = 'flex');
             if (userInfo) userInfo.classList.remove('hidden');
             if (showLoginBtn) showLoginBtn.classList.add('hidden');
 
@@ -564,10 +574,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                     userDisplayName.textContent = (user.email || 'User').split('@')[0];
                 }
 
-                await initData();
-                populateFilterDropdowns();
-                renderBooks();
-                await initLendings();
+                // Avoid duplicate fetch on INITIAL_SESSION right after DOMContentLoaded
+                if (event === 'SIGNED_IN' || !hasLoadedInitialData) {
+                    await Promise.all([initData(), initLendings()]);
+                    populateFilterDropdowns();
+                    renderBooks();
+                } else {
+                    // Re-render to reveal edit buttons for newly authenticated session
+                    renderPage();
+                }
+
                 if (document.getElementById('view-lending').style.display !== 'none') {
                     renderLendingPage();
                 }
@@ -581,9 +597,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (showLoginBtn) showLoginBtn.classList.remove('hidden');
 
             if (books.length === 0) {
-                await initData();
+                await Promise.all([initData(), initLendings()]);
                 populateFilterDropdowns();
                 renderBooks();
+            } else {
+                renderPage();
             }
 
             const activeTab = document.querySelector('.tab-btn.active');
@@ -603,7 +621,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             btn.classList.add('active');
 
             viewSections.forEach(s => {
-                s.style.display = s.id === targetId ? 'block' : 'none';
+                const isTarget = s.id === targetId;
+                s.style.display = isTarget ? 'block' : 'none';
+                if (!isTarget) return;
+
                 if (s.id === 'view-books') {
                     renderBooks();
                 } else if (s.id === 'view-stats') {
@@ -617,8 +638,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                         userMgmtBtn.style.display = isAdmin ? 'inline-flex' : 'none';
                     }
                 } else if (s.id === 'add-book') {
-                    // Ensure form is reset when navigating to add/edit tab
-                    resetForm();
+                    // Ensure form is reset when manually navigating to add/edit tab
+                    if (!suppressNextAddTabReset) {
+                        resetForm();
+                    }
+                    suppressNextAddTabReset = false;
                 } else if (s.id === 'view-people') {
                     renderPeopleList();
                 } else if (s.id === 'view-lending') {
@@ -630,23 +654,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             });
         });
-    });
-
-    // View Toggles
-    btnListView.addEventListener('click', () => {
-        booksGrid.classList.remove('books-grid');
-        booksGrid.classList.add('books-list');
-        btnGridView.classList.remove('active');
-        btnListView.classList.add('active');
-        localStorage.setItem('mimir_view', 'list');
-    });
-
-    btnGridView.addEventListener('click', () => {
-        booksGrid.classList.remove('books-list');
-        booksGrid.classList.add('books-grid');
-        btnListView.classList.remove('active');
-        btnGridView.classList.add('active');
-        localStorage.setItem('mimir_view', 'grid');
     });
 
     // Filtering & Searching (debounced for search, direct for dropdowns)
@@ -753,14 +760,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
-    // Pull to Refresh (Mobile)
+    // Pull to Refresh (Mobile) — ignore swipes inside modals or scrollable containers
     let touchStartY = 0;
-    window.addEventListener('touchstart', (e) => touchStartY = e.touches[0].clientY, { passive: true });
+    let touchStartedInModalOrScroll = false;
+    window.addEventListener('touchstart', (e) => {
+        touchStartY = e.touches[0].clientY;
+        touchStartedInModalOrScroll = Boolean(e.target.closest('.modal-overlay, .table-responsive, #lending-history-container, #activity-logs-container'));
+    }, { passive: true });
     window.addEventListener('touchend', (e) => {
+        if (touchStartedInModalOrScroll) return;
         const touchEndY = e.changedTouches[0].clientY;
-        if (window.scrollY === 0 && touchEndY > touchStartY + 100) {
+        if (window.scrollY === 0 && touchEndY > touchStartY + 120) {
             showToast("Refreshing data...");
-            initData().then(() => renderPage());
+            Promise.all([initData(), initLendings()]).then(() => {
+                populateFilterDropdowns();
+                renderBooks();
+            });
         }
     }, { passive: true });
 
@@ -854,7 +869,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const deleteBookBtn = document.getElementById('delete-book-btn');
     if (deleteBookBtn) deleteBookBtn.addEventListener('click', deleteBook);
 
-    addBookForm.addEventListener('submit', (e) => {
+    addBookForm.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         const bookData = {
@@ -876,7 +891,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 books[index] = { ...books[index], ...bookData };
             }
             showToast(`"${bookData.name}" updated successfully!`);
-            logActivity('edit', `Edited book "${bookData.name}" (ID: ${id})`);
+            logActivity('book:edit', `Edited book "${bookData.name}" (ID: ${id})`);
         } else {
             // Duplicate detection
             const duplicate = books.find(b =>
@@ -889,10 +904,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             bookData.id = generateId();
             books.push(bookData);
             showToast(`"${bookData.name}" added successfully!`);
-            logActivity('add', `Added book "${bookData.name}" (ID: ${bookData.id})`);
+            logActivity('book:add', `Added book "${bookData.name}" (ID: ${bookData.id})`);
         }
 
-        saveData();
+        await saveData();
+        populateFilterDropdowns();
         resetForm();
 
         // Go back to view tab automatically
@@ -1371,7 +1387,7 @@ function renderPage() {
                 ${isEng ? '' : tagsHtml}
                 ${currentUser ? `
                 <button class="edit-book-btn" data-id="${book.id}" title="Edit Book">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.121a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                 </button>
                 ` : ''}
             </div>
@@ -1654,7 +1670,8 @@ function startEditMode(id) {
     isEditing = true;
     editBookId.value = id;
 
-    // Switch to Add/Edit tab
+    // Switch to Add/Edit tab without wiping edit state
+    suppressNextAddTabReset = true;
     tabBtns[1].click();
 
     // Update UI elements
@@ -1898,7 +1915,7 @@ async function parseCsvData(csvText) {
             return;
         }
 
-        const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, '').toLowerCase());
+        const headers = parseCsvTokens(lines[0]).map(h => h.trim().replace(/^"|"$/g, '').toLowerCase());
 
         const categoryIndex = headers.indexOf('category') !== -1 ? headers.indexOf('category') : headers.indexOf('categoery');
 
@@ -1911,41 +1928,22 @@ async function parseCsvData(csvText) {
         const newBooks = [];
         let maxId = 0;
 
-        // Simple CSV parser for standard rows (assumes no complex embedded newlines inside strings)
+        // Parse rows using shared RFC4180-compatible CSV token parser
         for (let i = 1; i < lines.length; i++) {
-            const rowStr = lines[i];
-            // Split by comma, but ignore commas inside quotes
-            const rowTokens = [];
-            let inQuotes = false;
-            let currentToken = '';
-
-            for (let j = 0; j < rowStr.length; j++) {
-                const char = rowStr[j];
-                if (char === '"') {
-                    inQuotes = !inQuotes;
-                } else if (char === ',' && !inQuotes) {
-                    rowTokens.push(currentToken);
-                    currentToken = '';
-                } else {
-                    currentToken += char;
-                }
-            }
-            rowTokens.push(currentToken); // push last token
-
-            const rowData = rowTokens.map(t => t.trim().replace(/^"|"$/g, ''));
+            const rowData = parseCsvTokens(lines[i]);
             const bookRecord = {};
 
             headers.forEach((header, index) => {
                 bookRecord[header] = rowData[index] || '';
             });
 
-            // Map standard object
             // Clean names to prevent duplicates from leading/trailing spaces
             let authorName = (bookRecord.author || '').trim();
             let translatorName = (bookRecord.translator || '').trim();
+            const rawId = bookRecord.id ? parseInt(bookRecord.id, 10) : 0;
 
             const parsedBook = {
-                id: bookRecord.id ? parseInt(bookRecord.id, 10) : 0,
+                id: Number.isInteger(rawId) && rawId > 0 ? rawId : 0,
                 name: (bookRecord.name || '').trim(),
                 sinhalaName: (bookRecord['sinhala name'] || bookRecord['sinhala_name'] || bookRecord['sinhalaname'] || '').trim(),
                 author: authorName,
@@ -1961,12 +1959,14 @@ async function parseCsvData(csvText) {
             newBooks.push(parsedBook);
         }
 
-        // Assign IDs to entirely new records
+        // Assign unique IDs to missing or duplicate records so Postgres upsert won't fail
+        const seenIds = new Set();
         newBooks.forEach(b => {
-            if (!b.id) {
+            if (!b.id || seenIds.has(b.id)) {
                 maxId++;
                 b.id = maxId;
             }
+            seenIds.add(b.id);
         });
 
         if (!confirm(`You are about to import ${newBooks.length} books. This will REPLACE your existing book database.\n\nDo you want to proceed?`)) {
@@ -1974,20 +1974,29 @@ async function parseCsvData(csvText) {
             return;
         }
 
+        const prevBooks = [...books];
         books = newBooks;
+
+        // Clear obsolete rows in Supabase when replacing database
+        try {
+            const { error: delError } = await supabase.from('books').delete().neq('id', 0);
+            if (delError) throw delError;
+        } catch (delErr) {
+            console.warn("Could not clear existing books before import:", delErr);
+        }
+
         const success = await saveData();
         if (!success) {
-            showToast("Failed to save imported books to the cloud. They will not persist after refresh.");
-            // Revert the books array if we want, but keeping them in UI might at least let them see what they imported.
+            books = prevBooks;
+            showToast("Failed to save imported books to the cloud. Existing catalog restored.");
+            return;
         }
 
         populateFilterDropdowns();
         renderBooks();
 
-        if (success) {
-            showToast(`Successfully imported ${books.length} books!`);
-            logActivity('import', `Imported ${books.length} books from CSV`);
-        }
+        showToast(`Successfully imported ${books.length} books!`);
+        logActivity('book:import', `Imported ${books.length} books from CSV`);
 
     } catch (error) {
         console.error("CSV Parse Error", error);
@@ -2312,15 +2321,28 @@ function renderPeopleList(silent = false) {
                     </td>
                     <td style="text-align:center;"><strong>${p.count}</strong></td>
                     <td>
-                        <button class="btn btn-primary" style="padding:0.3rem 0.6rem; font-size:0.8rem;" onclick="savePersonRow(${i}, '${p.name.replace(/'/g, "\\'")}')">Save</button>
+                        <button type="button" class="btn btn-primary save-person-btn" style="padding:0.3rem 0.6rem; font-size:0.8rem;" data-index="${i}" data-name="${escapeHTML(p.name)}">Save</button>
                     </td>
                 </tr>`).join('')}
             </tbody>
         </table>
     `;
+
+    container.querySelectorAll('.save-person-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            savePersonRow(parseInt(btn.dataset.index, 10), btn.dataset.name);
+        });
+    });
 }
 
+window.renderPeopleList = renderPeopleList;
+
 window.savePersonRow = async function (index, originalName) {
+    if (!currentUser) {
+        showToast("Login required to edit people.");
+        if (typeof toggleLoginModal === 'function') toggleLoginModal(true);
+        return;
+    }
     // Find Sinhala name field key
     const sinhalaKey = `${currentPeopleField}Sinhala`;
     const newName = document.getElementById(`person-name-${index}`).value.trim();
@@ -2342,9 +2364,11 @@ window.savePersonRow = async function (index, originalName) {
 
     if (updated > 0) {
         await saveData();
+        logActivity('book:edit', `Updated ${currentPeopleField} "${originalName}" → "${newName}" (${updated} books)`);
         showToast(`✅ Updated ${updated} book(s) to "${newName}".`);
         renderPeopleList();
-        renderBooks(); // Assuming renderBooks() is the correct function to refresh the main book list
+        populateFilterDropdowns();
+        renderBooks();
     } else {
         showToast('No books found for that person to update.');
     }
@@ -2453,6 +2477,11 @@ window.clearPeopleSelection = function () {
 };
 
 window.confirmCheckboxMerge = async function () {
+    if (!currentUser) {
+        showToast("Login required to merge people.");
+        if (typeof toggleLoginModal === 'function') toggleLoginModal(true);
+        return;
+    }
     const correctName = (document.getElementById('merge-correct-name').value || '').trim();
     const correctSinhala = (document.getElementById('merge-correct-sinhala').value || '').trim();
 
@@ -2484,8 +2513,10 @@ window.confirmCheckboxMerge = async function () {
     }
 
     await saveData();
+    logActivity('book:edit', `Merged ${selectedNames.length} ${currentPeopleField} names → "${correctName}" (${totalMerged} books)`);
     showToast(`✅ Merged ${totalMerged} book(s) → "${correctName}".`);
     renderPeopleList(true);
+    populateFilterDropdowns();
     applyFilters();
 };
 
@@ -2833,6 +2864,7 @@ async function deleteBook() {
             if (error) throw error;
             books = books.filter(b => b.id !== id);
             saveToLocalStorage();
+            logActivity('book:delete', `Deleted book "${book.name}" (ID: ${id})`);
             showToast("Book deleted successfully.");
             resetForm();
             populateFilterDropdowns();
@@ -2863,6 +2895,7 @@ window.flushAllBooks = async function () {
         saveToLocalStorage();
         populateFilterDropdowns();
         renderBooks();
+        logActivity('book:delete', `Flushed all ${count} books from catalog`);
         showToast(`✅ All ${count} books have been deleted.`);
     } catch (error) {
         console.error('Error flushing books:', error);
@@ -2981,9 +3014,20 @@ function renderLendingPage() {
         history = history.filter(l => (l.borrower || '').toLowerCase().includes(query));
     }
 
-    if (activeContainer) activeContainer.innerHTML = renderLendingTable(active, true);
-    if (historyContainer) historyContainer.innerHTML = renderLendingTable(history, false);
+    if (activeContainer) {
+        activeContainer.innerHTML = renderLendingTable(active, true);
+        activeContainer.querySelectorAll('.lending-borrower-cell').forEach(td => {
+            td.addEventListener('click', () => filterLendingByBorrower(td.dataset.borrower));
+        });
+    }
+    if (historyContainer) {
+        historyContainer.innerHTML = renderLendingTable(history, false);
+        historyContainer.querySelectorAll('.lending-borrower-cell').forEach(td => {
+            td.addEventListener('click', () => filterLendingByBorrower(td.dataset.borrower));
+        });
+    }
 }
+window.renderLendingPage = renderLendingPage;
 
 function renderLendingTable(data, isActive) {
     if (data.length === 0) return `<p class="empty-state">No records found.</p>`;
@@ -3007,7 +3051,7 @@ function renderLendingTable(data, isActive) {
 
         return `
                     <tr>
-                        <td style="font-weight:600; cursor:pointer;" onclick="filterLendingByBorrower('${escapeHTML(l.borrower).replace(/'/g, "\\'")}')" title="Click to see all history for ${escapeHTML(l.borrower)}">${escapeHTML(l.borrower)}</td>
+                        <td class="lending-borrower-cell" style="font-weight:600; cursor:pointer;" data-borrower="${escapeHTML(l.borrower)}" title="Click to see all history for ${escapeHTML(l.borrower)}">${escapeHTML(l.borrower)}</td>
                         <td>
                             <div class="lending-books-list">
                                 ${(Array.isArray(l.books) ? l.books : []).map(b => `
@@ -3054,7 +3098,8 @@ function renderLendingSummaryStats() {
     const container = document.getElementById('stat-lending-summary');
     if (!container) return;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
 
     let totalCirculations = 0;
     let returnedBooksCount = 0;
@@ -3066,7 +3111,9 @@ function renderLendingSummaryStats() {
 
     lendings.forEach(l => {
         const booksInLending = Array.isArray(l.books) ? l.books : [];
-        const isLendingOverdue = l.status === 'lent' && l.returnDate && l.returnDate < todayStr;
+        const lendTime = l.lendDate ? new Date(l.lendDate) : today;
+        const diffDays = Math.max(0, Math.floor((today - lendTime) / (1000 * 60 * 60 * 24)));
+        const isLendingOverdue = l.status === 'lent' && (l.returnDate ? l.returnDate < todayStr : diffDays > 30);
 
         booksInLending.forEach(b => {
             totalCirculations++;
@@ -3518,8 +3565,8 @@ function renderTagList() {
                             <td><span class="book-tag-chip" style="margin:0;">${escapeHTML(tag)}</span></td>
                             <td>${count}</td>
                             <td style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                                <button class="btn btn-secondary" style="font-size:0.75rem; padding:0.4rem 0.6rem;" onclick="renameTag('${tag.replace(/'/g, "\\'")}')">Rename</button>
-                                <button class="btn btn-danger" style="font-size:0.75rem; padding:0.4rem 0.6rem;" onclick="deleteTag('${tag.replace(/'/g, "\\'")}')">Delete</button>
+                                <button type="button" class="btn btn-secondary tag-rename-btn" style="font-size:0.75rem; padding:0.4rem 0.6rem;" data-tag="${escapeHTML(tag)}">Rename</button>
+                                <button type="button" class="btn btn-danger tag-delete-btn" style="font-size:0.75rem; padding:0.4rem 0.6rem;" data-tag="${escapeHTML(tag)}">Delete</button>
                             </td>
                         </tr>
                     `).join('')}
@@ -3527,6 +3574,13 @@ function renderTagList() {
             </table>
         </div>
     `;
+
+    container.querySelectorAll('.tag-rename-btn').forEach(btn => {
+        btn.addEventListener('click', () => renameTag(btn.dataset.tag));
+    });
+    container.querySelectorAll('.tag-delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => deleteTag(btn.dataset.tag));
+    });
 }
 
 window.renameTag = async function (oldTag) {
@@ -3549,6 +3603,7 @@ window.renameTag = async function (oldTag) {
     if (updatedBooksCount > 0) {
         showToast(`Renaming tag in ${updatedBooksCount} books...`);
         await saveData();
+        logActivity('tag:rename', `Renamed tag "${oldTag}" → "${finalTag}" (${updatedBooksCount} books)`);
         showToast("Tag renamed successfully.");
         renderTagList();
         applyFilters(); // Re-render books in UI
@@ -3571,6 +3626,7 @@ window.deleteTag = async function (tag) {
     if (updatedBooksCount > 0) {
         showToast(`Deleting tag from ${updatedBooksCount} books...`);
         await saveData();
+        logActivity('tag:delete', `Deleted tag "${tag}" from ${updatedBooksCount} books`);
         showToast("Tag deleted successfully.");
         renderTagList();
         applyFilters();
@@ -3630,8 +3686,8 @@ function renderCategoryList() {
                             <td><strong>${escapeHTML(cat)}</strong></td>
                             <td>${count}</td>
                             <td style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                                <button class="btn btn-secondary" style="font-size:0.75rem; padding:0.4rem 0.6rem;" onclick="renameCategory('${cat.replace(/'/g, "\\'")}')">Rename</button>
-                                <button class="btn btn-danger" style="font-size:0.75rem; padding:0.4rem 0.6rem;" onclick="deleteCategory('${cat.replace(/'/g, "\\'")}')">Delete</button>
+                                <button type="button" class="btn btn-secondary cat-rename-btn" style="font-size:0.75rem; padding:0.4rem 0.6rem;" data-cat="${escapeHTML(cat)}">Rename</button>
+                                <button type="button" class="btn btn-danger cat-delete-btn" style="font-size:0.75rem; padding:0.4rem 0.6rem;" data-cat="${escapeHTML(cat)}">Delete</button>
                             </td>
                         </tr>
                     `).join('')}
@@ -3639,6 +3695,13 @@ function renderCategoryList() {
             </table>
         </div>
     `;
+
+    container.querySelectorAll('.cat-rename-btn').forEach(btn => {
+        btn.addEventListener('click', () => renameCategory(btn.dataset.cat));
+    });
+    container.querySelectorAll('.cat-delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => deleteCategory(btn.dataset.cat));
+    });
 }
 
 window.addNewCategory = function () {
@@ -3681,6 +3744,7 @@ window.renameCategory = async function (oldCat) {
     if (updated > 0) {
         showToast(`Renaming category in ${updated} books...`);
         await saveData();
+        logActivity('category:rename', `Renamed category "${oldCat}" → "${finalCat}" (${updated} books)`);
         showToast('Category renamed successfully.');
         renderCategoryList();
         populateFilterDropdowns();
@@ -3704,6 +3768,7 @@ window.deleteCategory = async function (cat) {
 
     if (updated > 0) {
         await saveData();
+        logActivity('category:delete', `Deleted category "${cat}" → moved ${updated} books to "${newCat}"`);
         showToast(`Moved ${updated} books from "${cat}" to "${newCat}".`);
         renderCategoryList();
         populateFilterDropdowns();
@@ -3780,6 +3845,16 @@ window.toggleActivityLogModal = function (show) {
 };
 
 window.openActivityLogModal = function () {
+    const searchInput = document.getElementById('activity-log-search');
+    const filterSelect = document.getElementById('activity-log-filter');
+    if (searchInput && !searchInput.dataset.bound) {
+        searchInput.addEventListener('input', () => window.renderActivityLogs());
+        searchInput.dataset.bound = 'true';
+    }
+    if (filterSelect && !filterSelect.dataset.bound) {
+        filterSelect.addEventListener('change', () => window.renderActivityLogs());
+        filterSelect.dataset.bound = 'true';
+    }
     window.toggleActivityLogModal(true);
     window.renderActivityLogs();
 };

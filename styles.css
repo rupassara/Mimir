@@ -554,7 +554,7 @@ html:not([data-theme="dark"]):not([data-theme="cyber"]):not([data-theme="void"])
     display: block;
 }
 
-html:not([data-theme="dark"]):not([data-theme="cyber"]):not([data-theme="void"]):not([data-theme="ocean"]) .icon-sun {
+html:not([data-theme="dark"]):not([data-theme="cyber"]):not([data-theme="void"]):not([data-theme="ocean"]):not([data-theme="nord"]):not([data-theme="forest"]) .icon-sun {
     display: none;
 }
 
@@ -564,10 +564,10 @@ html:not([data-theme="dark"]):not([data-theme="cyber"]):not([data-theme="void"])
 }
 
 body.logged-in .auth-required {
-    display: flex !important;
+    display: revert !important;
 }
 
-body.logged-in #login-btn {
+body.logged-in #show-login-btn {
     display: none;
 }
 
