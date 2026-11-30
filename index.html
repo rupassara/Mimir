@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=Inter:wght@400;500;600&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
 
@@ -35,7 +35,7 @@
                         <button class="tab-btn" data-target="view-stats">Statistics</button>
                         <button class="tab-btn auth-required" data-target="view-people">People</button>
                         <button class="tab-btn auth-required" data-target="view-lending">Lending</button>
-                        <button class="tab-btn" data-target="view-settings">⚙️ Settings</button>
+                        <button class="tab-btn" data-target="view-settings">Settings</button>
                     </nav>
                     <button id="header-theme-toggle" class="theme-toggle-header" title="Toggle Dark/Light Mode"
                         aria-label="Toggle Theme">
@@ -86,7 +86,7 @@
                                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
                             </svg>
                             <input type="text" id="global-search"
-                                placeholder="Search by name, author, translator, category, or tags (Singlish supported)...">
+                                placeholder="Search title, author, translator, tag, or Singlish">
                             <button type="button" id="clear-search-btn" class="clear-search-btn" title="Clear Search" aria-label="Clear Search" style="display:none;">&times;</button>
                         </div>
 
@@ -201,8 +201,8 @@
                         </button>
                     </div>
 
-                    <div class="filter-group">
-                        <div class="stats" id="book-stats" style="padding-top: 1.8rem;">
+                    <div class="filter-group" style="justify-content: flex-end;">
+                        <div class="stats" id="book-stats" style="padding-top: 1.5rem;">
                             Showing 0 books
                         </div>
                     </div>
@@ -232,8 +232,7 @@
             <section id="add-book" class="view-section" style="display: none;">
                 <div class="form-card">
                     <h2 id="form-title">Add to Library</h2>
-                    <p class="subtitle" id="form-subtitle">Enter the details of the new book. Fields with suggestions
-                        will auto-complete as you type.</p>
+                    <p class="subtitle" id="form-subtitle">Enter book details; fields with suggestions auto-complete as you type</p>
 
                     <form id="add-book-form">
                         <input type="hidden" id="edit-book-id" value="">
@@ -340,7 +339,7 @@
                                 <div class="tags-input-container" id="tags-input-container">
                                     <div class="tags-wrapper" id="tags-wrapper">
                                         <input type="text" id="book-tags-input"
-                                            placeholder="e.g. Bestseller, Classic..." autocomplete="off">
+                                            placeholder="e.g. Bestseller, Classic" autocomplete="off">
                                     </div>
                                 </div>
                                 <ul class="autocomplete-list" id="autocomplete-tags"></ul>
@@ -370,7 +369,7 @@
     <section id="view-stats" class="view-section" style="display: none;">
         <div class="form-card" style="max-width: 100%;">
             <h2 id="stats-title">Library Statistics</h2>
-            <p class="subtitle">An overview of your collection.</p>
+            <p class="subtitle">Catalog and circulation overview</p>
 
             <div class="stats-overview"
                 style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-top: 2rem;">
@@ -413,70 +412,65 @@
             </div>
 
             <div class="charts-container"
-                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 2rem; margin-top: 3rem;">
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; margin-top: 2.5rem;">
                 <div class="chart-wrapper"
-                    style="background: var(--surface); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px; display: flex; flex-direction: column; align-items: center;">
-                    <h3 style="margin-bottom: 1rem; font-family: 'Playfair Display', serif;">Books by Category
-                    </h3>
+                    style="grid-column: span 1; background: var(--surface); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px; display: flex; flex-direction: column; align-items: stretch;">
+                    <h3 style="margin-bottom: 1rem; font-family: 'Playfair Display', serif;">Books by Category</h3>
                     <div style="position: relative; height: 300px; width: 100%;">
                         <canvas id="categoryChart"></canvas>
                     </div>
                 </div>
                 <div class="chart-wrapper"
-                    style="background: var(--surface); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px; display: flex; flex-direction: column; align-items: center;">
-                    <h3 style="margin-bottom: 1rem; font-family: 'Playfair Display', serif;">Books by Language
-                    </h3>
-                    <div id="language-composition-chart">
+                    style="background: var(--surface); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px; display: flex; flex-direction: column; align-items: stretch;">
+                    <h3 style="margin-bottom: 1rem; font-family: 'Playfair Display', serif;">Books by Language</h3>
+                    <div id="language-composition-chart" style="position: relative; height: 300px; width: 100%;">
                         <canvas id="languageChart"></canvas>
                     </div>
                 </div>
             </div>
 
             <div class="stats-card glass" style="grid-column: 1 / -1; margin-top: 1.5rem;">
-                <h3>🏷️ Tags Directory</h3>
-                <p class="subtitle" style="margin-bottom: 1rem;">All tags currently in use across the library.</p>
+                <h3>Tags Directory</h3>
+                <p class="subtitle" style="margin-bottom: 1rem;">All tags currently in use across the library</p>
                 <div id="tags-directory-container"></div>
             </div>
 
             <!-- Top Leaderboards -->
             <div
-                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; margin-top: 3rem;">
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; margin-top: 2.5rem;">
                 <div
                     style="background: var(--surface-color); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px;">
-                    <h3 style="margin-bottom: 1.25rem; font-family: 'Playfair Display', serif;">🏆 Top 15
-                        Authors</h3>
+                    <h3 style="margin-bottom: 1.25rem; font-family: 'Playfair Display', serif;">Top 15 Authors</h3>
                     <div id="stat-authors-list"></div>
                 </div>
                 <div
                     style="background: var(--surface-color); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px;">
-                    <h3 style="margin-bottom: 1.25rem; font-family: 'Playfair Display', serif;">🏆 Top 15
-                        Translators</h3>
+                    <h3 style="margin-bottom: 1.25rem; font-family: 'Playfair Display', serif;">Top 15 Translators</h3>
                     <div id="stat-translators-list"></div>
                 </div>
                 <!-- Feature 25: Borrower Leaderboard -->
                 <div class="auth-required"
                     style="background: var(--surface-color); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px;">
-                    <h3 style="margin-bottom: 1.25rem; font-family: 'Playfair Display', serif;">🏆 Top 10
-                        Borrowers</h3>
+                    <h3 style="margin-bottom: 1.25rem; font-family: 'Playfair Display', serif;">Top 10 Borrowers</h3>
                     <div id="stat-borrowers-list"></div>
                 </div>
             </div>
 
             <!-- Lending Statistics Overview -->
             <div
-                style="margin-top: 3rem; background: var(--surface-color); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px;">
-                <h3 style="margin-bottom: 1.25rem; font-family: 'Playfair Display', serif;">🔄 Lending & Circulation Analytics</h3>
+                style="margin-top: 2.5rem; background: var(--surface-color); border: 1px solid var(--border-color); padding: 1.5rem; border-radius: 12px;">
+                <h3 style="margin-bottom: 1.25rem; font-family: 'Playfair Display', serif;">Lending &amp; Circulation Analytics</h3>
                 <div id="stat-lending-summary"
                     style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem;">
                     <!-- Lending statistics will be rendered here by JS -->
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-top: 2rem;">
                     <div>
-                        <h4 style="margin-bottom: 0.75rem; font-family: 'Playfair Display', serif;">🏅 Top Borrowers</h4>
+                        <h4 style="margin-bottom: 0.75rem; font-family: 'Playfair Display', serif;">Top Borrowers</h4>
                         <div id="stat-lending-top-borrowers"></div>
                     </div>
                     <div>
-                        <h4 style="margin-bottom: 0.75rem; font-family: 'Playfair Display', serif;">🔥 Most Borrowed Books</h4>
+                        <h4 style="margin-bottom: 0.75rem; font-family: 'Playfair Display', serif;">Most Borrowed Books</h4>
                         <div id="stat-lending-top-books"></div>
                     </div>
                 </div>
@@ -490,8 +484,8 @@
             <div
                 style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem;">
                 <div>
-                    <h2 id="people-title">👥 Authors</h2>
-                    <p class="subtitle" id="people-subtitle">Manage and merge duplicate author profiles.</p>
+                    <h2 id="people-title">Authors</h2>
+                    <p class="subtitle" id="people-subtitle">Manage and merge duplicate author profiles</p>
                     <div style="display:flex; gap:0.5rem; margin-top:0.75rem;">
                         <button id="show-authors-btn" class="btn btn-primary"
                             onclick="showPeopleList('author')">Authors</button>
@@ -503,7 +497,7 @@
                     style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; flex:1; justify-content:flex-end;">
                     <button class="btn btn-secondary" onclick="findMergeSuggestions()" title="Find near-duplicate names"
                         style="padding:0.4rem 0.8rem; height:40px; white-space:nowrap;">
-                        🤖 Find Suggestions
+                        Find Suggestions
                     </button>
                     <select id="people-sort" onchange="renderPeopleList()"
                         style="height:40px; padding:0 0.5rem; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--surface-color); color:var(--text-primary);">
@@ -517,7 +511,7 @@
                             <circle cx="11" cy="11" r="8" />
                             <path d="m21 21-4.3-4.3" />
                         </svg>
-                        <input type="text" id="people-search" placeholder="Search names..." class="search-input"
+                        <input type="text" id="people-search" placeholder="Search names" class="search-input"
                             oninput="renderPeopleList()">
                     </div>
                 </div>
@@ -531,13 +525,15 @@
     <section id="view-lending" class="view-section" style="display: none;">
         <div class="form-card" style="max-width: 100%;">
             <h2>Lending Management</h2>
-            <p class="subtitle">Track books lent to friends and family.</p>
+            <p class="subtitle">Track books lent to friends and family</p>
             <div style="display:flex; gap:0.5rem; margin-top:0.75rem; flex-wrap:wrap;">
-                <button class="btn btn-secondary csv-btn" onclick="exportLendingCsv()" style="font-size:0.85rem;">📥
+                <button class="btn btn-secondary csv-btn" onclick="exportLendingCsv()" style="font-size:0.85rem;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     Export Lending CSV</button>
                 <button class="btn btn-secondary csv-btn"
-                    onclick="document.getElementById('import-lending-csv').click()" style="font-size:0.85rem;">📤 Import
-                    Lending CSV</button>
+                    onclick="document.getElementById('import-lending-csv').click()" style="font-size:0.85rem;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    Import Lending CSV</button>
                 <input type="file" id="import-lending-csv" accept=".csv" style="display:none;"
                     onchange="handleLendingCsvImport(event)">
                 <div class="search-bar" style="max-width:250px; flex:1; margin-left:auto;">
@@ -545,7 +541,7 @@
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.3-4.3" />
                     </svg>
-                    <input type="text" id="lending-search" placeholder="Search borrowers..." class="search-input"
+                    <input type="text" id="lending-search" placeholder="Search borrowers" class="search-input"
                         oninput="renderLendingPage()">
                 </div>
             </div>
@@ -573,7 +569,7 @@
                                 <div class="tags-input-container" id="lending-books-container"
                                     style="min-height: 44px; padding: 4px 8px;">
                                     <div class="tags-wrapper" id="lending-books-wrapper" style="gap: 4px;">
-                                        <input type="text" id="lending-book-search" placeholder="ID or name..."
+                                        <input type="text" id="lending-book-search" placeholder="ID or book title"
                                             style="min-width: 80px; flex:1;" autocomplete="off"
                                             oninput="updateLendingAutocomplete(this.value)">
                                     </div>
@@ -592,18 +588,18 @@
 
                 <!-- Lending Tables -->
                 <div class="lending-content">
-                    <h3 style="margin-top:0;">📖 Active Lendings</h3>
+                    <h3 style="margin-top:0;">Active Lendings</h3>
                     <div id="active-lendings-table-container">
-                        <p class="empty-state">No active records found.</p>
+                        <p class="empty-state">No active records found</p>
                     </div>
 
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 2rem;">
-                        <h3 style="margin:0;">🕒 Recently Returned</h3>
+                        <h3 style="margin:0;">Recently Returned</h3>
                         <button class="btn btn-secondary btn-sm auth-required" onclick="clearLendingHistory()">Clear
                             History</button>
                     </div>
                     <div id="returned-lendings-table-container" style="margin-top: 1rem;">
-                        <p class="empty-state">No history yet.</p>
+                        <p class="empty-state">No history yet</p>
                     </div>
                 </div>
             </div>
@@ -613,18 +609,18 @@
     <!-- Settings Section -->
     <section id="view-settings" class="view-section" style="display:none;">
         <div class="form-card" style="max-width:100%;">
-            <h2>⚙️ Settings</h2>
-            <p class="subtitle">Customize the appearance of your library.</p>
+            <h2>Settings</h2>
+            <p class="subtitle">Customize the appearance of your library</p>
 
             <!-- Theme Picker -->
             <div class="settings-section">
-                <h3 class="settings-heading">🎨 Theme</h3>
+                <h3 class="settings-heading">Theme</h3>
                 <div class="theme-swatch-grid" id="theme-swatch-grid">
                     <!-- Swatches generated by JS -->
                 </div>
                 <button class="btn btn-secondary" onclick="resetToDefaultTheme()"
                     style="margin-top: 1rem; font-size: 0.85rem;">
-                    🔄 Reset to Default Theme
+                    Reset to Default Theme
                 </button>
                 <div style="margin-top: 1rem; display:flex; align-items:center; gap:0.75rem;">
                     <label style="font-size:0.85rem; color:var(--text-secondary); white-space:nowrap;">Default
@@ -637,7 +633,7 @@
 
             <!-- Font Picker -->
             <div class="settings-section">
-                <h3 class="settings-heading">🔤 Body Font</h3>
+                <h3 class="settings-heading">Body Font</h3>
                 <div class="font-card-grid" id="font-card-grid">
                     <!-- Font cards generated by JS -->
                 </div>
@@ -645,9 +641,9 @@
 
             <!-- Category Colors Toggle -->
             <div class="settings-section">
-                <h3 class="settings-heading">🎨 Category Color Coding</h3>
+                <h3 class="settings-heading">Category Color Coding</h3>
                 <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:1rem;">Show a colored
-                    left border on book cards based on their category.</p>
+                    left border on book cards based on their category</p>
                 <label class="toggle-switch">
                     <input type="checkbox" id="category-colors-toggle" onchange="toggleCategoryColors(this.checked)">
                     <span class="toggle-slider"></span>
@@ -657,8 +653,8 @@
 
             <!-- Bilingual Title Display Precedence -->
             <div class="settings-section">
-                <h3 class="settings-heading">📖 Book Card Language Order</h3>
-                <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:1rem;">Choose which title appears first on book cards in bilingual mode.</p>
+                <h3 class="settings-heading">Book Card Language Order</h3>
+                <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:1rem;">Choose which title appears first on book cards in bilingual mode</p>
                 <div style="display:flex; gap:1.5rem; flex-wrap:wrap;">
                     <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
                         <input type="radio" name="bilingual-precedence" id="bilingual-eng-first" value="eng-first" checked onchange="setBilingualPrecedence(this.value)">
@@ -673,9 +669,9 @@
 
             <!-- Font Size Sliders -->
             <div class="settings-section">
-                <h3 class="settings-heading">📐 Font Sizes</h3>
+                <h3 class="settings-heading">Font Sizes</h3>
                 <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:1.25rem;">Adjust sizes to
-                    suit your reading preference.</p>
+                    suit your reading preference</p>
                 <div class="font-size-sliders">
                     <div class="slider-row">
                         <label>Book Number <span id="lbl-id-size"></span></label>
@@ -718,16 +714,16 @@
             <!-- Administrative Tools -->
             <div class="settings-section auth-required">
                 <div style="margin-bottom: 2rem; width: 100%;">
-                    <h3 class="settings-heading">🛠️ Management & Tools</h3>
+                    <h3 class="settings-heading">Management &amp; Tools</h3>
                     <p style="font-size:0.9rem; color:var(--text-secondary);">Administrative controls for data, library,
-                        and users.</p>
+                        and users</p>
                 </div>
 
                 <div class="management-grid"
                     style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2.5rem; width: 100%;">
                     <!-- Data Management -->
                     <div class="mgmt-sub-section">
-                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">💾 Data Management
+                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">Data Management
                         </h4>
                         <div class="action-buttons-group" style="display: flex; gap: 0.75rem;">
                             <input type="file" id="import-csv-file" accept=".csv" style="display: none;">
@@ -740,7 +736,7 @@
 
                     <!-- Tag Management -->
                     <div class="mgmt-sub-section">
-                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">🏷️ Tag Management
+                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">Tag Management
                         </h4>
                         <button class="btn btn-secondary auth-required" onclick="openTagMgmtModal()"
                             style="display:flex; align-items:center; gap:0.5rem; width:100%; justify-content:center;">
@@ -750,7 +746,7 @@
 
                     <!-- Category Management -->
                     <div class="mgmt-sub-section">
-                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">📂 Category
+                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">Category
                             Management
                         </h4>
                         <button class="btn btn-secondary auth-required" onclick="openCategoryMgmtModal()"
@@ -761,7 +757,7 @@
 
                     <!-- Activity & Audit Log -->
                     <div class="mgmt-sub-section">
-                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">📋 Activity & Audit Log</h4>
+                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">Activity &amp; Audit Log</h4>
                         <button class="btn btn-secondary" onclick="openActivityLogModal()"
                             style="display:flex; align-items:center; gap:0.5rem; width:100%; justify-content:center;">
                             View Activity Log
@@ -770,7 +766,7 @@
 
                     <!-- Library Management -->
                     <div class="mgmt-sub-section">
-                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">🗑️ Library
+                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">Library
                             Management</h4>
                         <label class="toggle-switch">
                             <input type="checkbox" id="enable-delete-toggle"
@@ -780,15 +776,15 @@
                         </label>
                         <button class="btn btn-danger" onclick="flushAllBooks()"
                             style="margin-top: 0.75rem; width: 100%; font-size: 0.85rem;">
-                            ⚠️ Flush All Books
+                            Flush All Books
                         </button>
                         <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.5rem; opacity: 0.7;">
-                            Permanently deletes all books. Lending records are NOT affected.</p>
+                            Permanently deletes all books. Lending records are not affected.</p>
                     </div>
 
                     <!-- User Management -->
                     <div class="mgmt-sub-section" id="admin-only-tools">
-                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">👤 User Management
+                        <h4 style="margin-bottom: 1rem; color: var(--text-primary); font-size: 1rem;">User Management
                         </h4>
                         <button id="btn-show-user-mgmt" class="btn btn-secondary" onclick="toggleUserMgmtModal(true)"
                             style="display:none; align-items:center; gap:0.5rem; width:100%; justify-content:center;">
@@ -804,7 +800,7 @@
 
     <!-- Notification Toast Container -->
     <div id="toast-container" class="toast-container" aria-live="polite">
-        <div id="toast" class="toast">Book added successfully!</div>
+        <div id="toast" class="toast">Book added</div>
     </div>
 
     <!-- Mobile Bottom Navigation Bar -->
@@ -838,11 +834,11 @@
     <div id="login-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="login-modal-title" style="display:none;">
         <div class="modal-content login-modal-content">
             <div class="modal-header">
-                <h2 id="login-modal-title">Welcome Back</h2>
+                <h2 id="login-modal-title">Sign in to Mimir</h2>
                 <button class="close-modal" onclick="toggleLoginModal(false)" aria-label="Close Login Modal">&times;</button>
             </div>
-            <p class="subtitle" style="text-align: center; margin-bottom: 2rem;">Please enter your credentials to access
-                management tools.</p>
+            <p class="subtitle" style="text-align: center; margin-bottom: 2rem;">Enter your credentials to access
+                management tools</p>
             <form id="login-form" onsubmit="handleLoginSubmit(event)">
                 <div class="form-group" style="margin-bottom: 1rem;">
                     <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Username</label>
@@ -866,10 +862,10 @@
     <div id="tag-mgmt-modal" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
         <div class="modal-content" style="max-width: 500px;">
             <div class="modal-header">
-                <h2>🏷️ Manage Tags</h2>
+                <h2>Manage Tags</h2>
                 <button class="close-modal" onclick="toggleTagMgmtModal(false)" aria-label="Close Tag Modal">&times;</button>
             </div>
-            <p class="subtitle" style="margin-bottom: 1rem;">Update or delete existing tags across all books.</p>
+            <p class="subtitle" style="margin-bottom: 1rem;">Update or delete existing tags across all books</p>
             <div id="tags-table-container">
                 <p class="loading">Loading tags...</p>
             </div>
@@ -925,9 +921,9 @@
     <div id="category-mgmt-modal" class="modal-overlay" role="dialog" aria-modal="true" style="display:none;">
         <div class="modal-card"
             style="max-width:600px; width:90%; max-height:90vh; display:flex; flex-direction:column;">
-            <h2 style="margin-bottom:0.5rem; flex-shrink:0;">📂 Manage Categories</h2>
-            <p class="subtitle" style="margin-bottom:1rem; flex-shrink:0;">Add, rename, or delete categories. Changes
-                affect all books.
+            <h2 style="margin-bottom:0.5rem; flex-shrink:0;">Manage Categories</h2>
+            <p class="subtitle" style="margin-bottom:1rem; flex-shrink:0;">Add, rename, or delete categories across
+                all books
             </p>
             <div id="categories-table-container" style="flex:1; overflow-y:auto; min-height:0; padding-right:0.5rem;">
             </div>
@@ -940,13 +936,13 @@
     <div id="activity-log-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="activity-log-title" style="display:none;">
         <div class="modal-card" style="max-width:750px; width:92%; max-height:85vh; display:flex; flex-direction:column;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
-                <h2 id="activity-log-title">📋 Activity & Audit Log</h2>
+                <h2 id="activity-log-title">Activity &amp; Audit Log</h2>
                 <button class="close-modal" onclick="toggleActivityLogModal(false)" aria-label="Close Activity Log">&times;</button>
             </div>
-            <p class="subtitle" style="margin-bottom:1rem;">History of recent catalog changes, lending actions, and system events.</p>
+            <p class="subtitle" style="margin-bottom:1rem;">Recent catalog changes, lending actions, and system events</p>
             
             <div style="display:flex; gap:0.5rem; margin-bottom:1rem; flex-wrap:wrap; align-items:center;">
-                <input type="text" id="activity-log-search" placeholder="Search activity logs..." style="flex:1; min-width:180px; padding:0.45rem 0.75rem; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--surface-color); color:var(--text-primary); font-size:0.85rem;">
+                <input type="text" id="activity-log-search" placeholder="Search activity logs" style="flex:1; min-width:180px; padding:0.45rem 0.75rem; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--surface-color); color:var(--text-primary); font-size:0.85rem;">
                 <select id="activity-log-filter" style="padding:0.45rem 0.75rem; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--surface-color); color:var(--text-primary); font-size:0.85rem;">
                     <option value="">All Actions</option>
                     <option value="book">Book</option>

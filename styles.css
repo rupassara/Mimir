@@ -475,12 +475,11 @@ h4 {
     font-size: 0.85rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease;
 }
 
 .btn-login:hover {
     background: var(--accent-hover);
-    transform: translateY(-1px);
 }
 
 .user-profile {
@@ -508,7 +507,7 @@ h4 {
     align-items: center;
     padding: 2px;
     border-radius: 4px;
-    transition: all 0.2s ease;
+    transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .btn-logout:hover {
@@ -526,7 +525,7 @@ h4 {
     justify-content: center;
     padding: 0.5rem;
     border-radius: 50%;
-    transition: all 0.2s ease;
+    transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .theme-toggle-header:hover {
@@ -593,7 +592,7 @@ body.logged-in #show-login-btn {
     font-family: var(--font-body);
     font-weight: 500;
     color: var(--text-secondary);
-    transition: all 0.2s ease;
+    transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .tab-btn:hover {
@@ -617,7 +616,7 @@ body.logged-in #show-login-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s;
+    transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .icon-btn:hover {
@@ -673,7 +672,7 @@ body.logged-in #show-login-btn {
     background: var(--surface-color);
     color: var(--text-primary);
     box-shadow: var(--shadow-sm);
-    transition: all 0.3s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     font-family: var(--font-body);
 }
 
@@ -950,7 +949,7 @@ select:focus {
 }
 
 .book-card:hover {
-    transform: translateY(-4px);
+    border-color: var(--accent-primary);
     box-shadow: var(--shadow-md);
 }
 
@@ -1202,7 +1201,7 @@ select:focus {
     justify-content: center;
     cursor: pointer;
     opacity: 0;
-    transition: all 0.2s ease;
+    transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     box-shadow: var(--shadow-sm);
 }
 
@@ -1213,7 +1212,6 @@ select:focus {
 .edit-book-btn:hover {
     color: var(--accent-primary);
     border-color: var(--accent-primary);
-    transform: scale(1.05);
 }
 
 /* Pagination */
@@ -1298,7 +1296,7 @@ select:focus {
     font-size: 0.85rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.25s ease;
+    transition: color 0.2s ease, background-color 0.2s ease;
     color: var(--text-secondary);
 }
 
@@ -1325,7 +1323,7 @@ input[type="text"] {
     color: var(--text-primary);
     font-family: var(--font-body);
     font-size: 1rem;
-    transition: all 0.2s;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 input[type="text"]:focus,
@@ -1341,7 +1339,7 @@ select:focus {
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
     background: var(--bg-color);
-    transition: all 0.2s;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     cursor: text;
 }
 
@@ -1453,7 +1451,7 @@ select:focus {
     font-weight: 500;
     font-size: 1rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
     border: none;
 }
 
@@ -1464,8 +1462,6 @@ select:focus {
 
 .btn-primary:hover {
     background: var(--accent-hover);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-sm);
 }
 
 .btn-secondary {
@@ -1553,9 +1549,7 @@ select:focus {
     border-bottom: 2px solid var(--border-color);
     color: var(--text-secondary);
     font-weight: 600;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: 0.85rem;
 }
 
 .people-table td {
@@ -1632,7 +1626,7 @@ select:focus {
     color: var(--text-secondary);
     cursor: pointer;
     border-radius: var(--radius-sm);
-    transition: all 0.2s;
+    transition: color 0.2s ease, background-color 0.2s ease;
     font-weight: 500;
 }
 
@@ -2156,7 +2150,7 @@ select:focus {
     padding: 0.25rem 0.5rem;
     background: var(--accent-light);
     border-radius: 4px;
-    transition: all 0.2s ease;
+    transition: opacity 0.2s ease, background-color 0.2s ease;
 }
 
 .lending-book-item.returned {
@@ -2193,7 +2187,7 @@ select:focus {
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s;
+    transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .btn-icon:hover {
@@ -2207,7 +2201,8 @@ select:focus {
 }
 
 .lending-book-id {
-    font-weight: 700;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--accent-primary);
     background: var(--accent-light);
     padding: 1px 4px;
@@ -2237,8 +2232,6 @@ select:focus {
     color: var(--accent-primary);
     font-weight: 600;
     font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }
 
 .lending-table tr:last-child td {
@@ -2463,13 +2456,14 @@ select:focus {
     border-radius: var(--radius-lg);
     overflow: hidden;
     cursor: pointer;
-    border: 3px solid transparent;
-    transition: border-color 0.2s, transform 0.2s;
+    border: 2px solid transparent;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     box-shadow: var(--shadow-sm);
 }
 
 .theme-swatch:hover {
-    transform: translateY(-3px);
+    border-color: var(--border-color);
+    box-shadow: var(--shadow-md);
 }
 
 .theme-swatch.active {
@@ -2514,12 +2508,12 @@ select:focus {
     padding: 1rem 0.85rem;
     cursor: pointer;
     background: var(--surface-color);
-    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     text-align: center;
 }
 
 .font-card:hover {
-    transform: translateY(-2px);
+    border-color: var(--text-secondary);
     box-shadow: var(--shadow-md);
 }
 
@@ -2643,9 +2637,7 @@ select:focus {
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(0, 0, 0, 0.5);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -2733,10 +2725,9 @@ select:focus {
 }
 
 .user-mgmt-table th {
-    font-size: 0.8rem;
-    text-transform: uppercase;
+    font-size: 0.85rem;
+    font-weight: 600;
     color: var(--text-secondary);
-    letter-spacing: 0.5px;
 }
 
 .role-badge {
@@ -2904,11 +2895,10 @@ select:focus {
     padding: 0 4px;
     line-height: 1;
     border-radius: 50%;
-    transition: color 0.2s ease, transform 0.2s ease;
+    transition: color 0.2s ease;
 }
 .clear-search-btn:hover {
     color: var(--text-primary);
-    transform: translateY(-50%) scale(1.15);
 }
 
 /* Toast Queue System */
@@ -2990,13 +2980,11 @@ select:focus {
         height: 60px;
         background: var(--surface-color);
         border-top: 1px solid var(--border-color);
-        box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
         z-index: 999;
         justify-content: space-around;
         align-items: center;
         padding-bottom: env(safe-area-inset-bottom, 0);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
     }
     .mob-nav-btn {
         flex: 1;
@@ -3004,29 +2992,23 @@ select:focus {
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 3px;
+        gap: 4px;
         background: none;
         border: none;
         color: var(--text-secondary);
-        font-size: 0.7rem;
+        font-size: 0.75rem;
         font-weight: 500;
         cursor: pointer;
         padding: 6px 0;
         transition: color 0.2s ease;
     }
-    .mob-nav-btn svg {
-        transition: transform 0.2s ease;
-    }
     .mob-nav-btn.active {
         color: var(--accent-primary);
         font-weight: 600;
     }
-    .mob-nav-btn.active svg {
-        transform: scale(1.1);
-    }
     .mob-nav-add .mob-add-circle {
-        width: 38px;
-        height: 38px;
+        width: 36px;
+        height: 36px;
         border-radius: 50%;
         background: var(--accent-primary);
         color: white;
@@ -3034,15 +3016,14 @@ select:focus {
         align-items: center;
         justify-content: center;
         margin-top: -12px;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-        transition: transform 0.2s ease, background-color 0.2s ease;
+        box-shadow: var(--shadow-sm);
+        transition: background-color 0.2s ease;
     }
     .mob-nav-btn.active .mob-add-circle {
         background: var(--accent-hover);
-        transform: scale(1.05);
     }
     .toast-container {
-        bottom: 74px;
+        bottom: 72px;
         right: 12px;
         left: 12px;
         width: auto;
@@ -3070,11 +3051,10 @@ select:focus {
 }
 .activity-log-badge {
     display: inline-block;
-    padding: 2px 7px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 500;
 }
 .activity-log-badge.badge-book { background: rgba(59, 130, 246, 0.15); color: #2563eb; }
 .activity-log-badge.badge-lend { background: rgba(16, 185, 129, 0.15); color: #059669; }
@@ -3082,6 +3062,21 @@ select:focus {
 .activity-log-badge.badge-category { background: rgba(139, 92, 246, 0.15); color: #7c3aed; }
 .activity-log-badge.badge-user { background: rgba(236, 72, 153, 0.15); color: #db2777; }
 .activity-log-badge.badge-default { background: rgba(107, 114, 128, 0.15); color: #4b5563; }
+
+/* Tabular Numerals & Focus Rings */
+.book-id, #page-info, .stat-card, .days-count, .leaderboard-count {
+    font-variant-numeric: tabular-nums;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+/* Subtle press feedback */
+.btn:active, .tab-btn:active, .mob-nav-btn:active {
+    transform: scale(0.98);
+}
 
 /* Enhanced Form Inputs & Dark Mode Contrast */
 input[type="text"], input[type="password"], input[type="number"], input[type="date"], input[type="file"], select, textarea {

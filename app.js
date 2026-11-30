@@ -1365,7 +1365,7 @@ function renderPage() {
             }
 
             const isLent = lendings.some(l => l.status === 'lent' && Array.isArray(l.books) && l.books.some(lb => String(lb.id) === String(book.id) && !lb.returned));
-            const lentBadge = isLent ? `<span class="lent-symbol" title="Currently Lent Out">🔒</span>` : '';
+            const lentBadge = isLent ? `<span class="lent-symbol" title="Currently Lent Out" aria-label="Currently Lent Out"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>` : '';
 
             return `
             <div class="book-card" data-id="${book.id}" data-category="${escapeHTML(book.category)}">
@@ -1416,10 +1416,10 @@ function renderPage() {
         console.error("Error rendering books page:", error);
         booksGrid.innerHTML = `
             <div class="empty-state">
-                <div style="font-size:3rem; margin-bottom:1rem; color:#ef4444;">⚠️</div>
-                <h3>Render Error</h3>
-                <p>An error occurred mapping the book objects to the UI. Please reload.</p>
-                <p style="font-size:0.8rem; opacity:0.7; margin-top:1rem;">${error.message}</p>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:0.75rem; color:var(--text-secondary);"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <h3>Unable to render books</h3>
+                <p>An error occurred mapping book records. Reload the page to try again.</p>
+                <p style="font-size:0.8rem; opacity:0.7; margin-top:1rem;">${escapeHTML(error.message)}</p>
             </div>
         `;
     }
@@ -1619,15 +1619,15 @@ function showToast(message, type = 'info') {
     const toastItem = document.createElement('div');
     toastItem.className = `toast-item toast-${toastType}`;
 
-    let icon = 'ℹ️';
-    if (toastType === 'success') icon = '✓';
-    else if (toastType === 'error') icon = '⚠️';
-    else if (toastType === 'warning') icon = '⚡';
+    let iconSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+    if (toastType === 'success') iconSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    else if (toastType === 'error') iconSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+    else if (toastType === 'warning') iconSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
 
     toastItem.innerHTML = `
         <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-weight:700;">${icon}</span>
-            <span>${escapeHTML(message)}</span>
+            <span style="display:inline-flex; align-items:center; flex-shrink:0;">${iconSvg}</span>
+            <span>${escapeHTML(String(message).replace(/!+$/, ''))}</span>
         </div>
         <button class="toast-close" aria-label="Dismiss">&times;</button>
     `;
@@ -2046,15 +2046,11 @@ function renderStats() {
         langCounts[b.language] = (langCounts[b.language] || 0) + 1;
     });
 
-    // Theme Colors for charts
+    // Theme Colors for charts — Paper & Ink ramp led by accent
     const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim();
     const surfaceColor = getComputedStyle(document.documentElement).getPropertyValue('--bg-color').trim();
-    const accent1 = '#4361ee';
-    const accent2 = '#3a0ca3';
-    const accent3 = '#7209b7';
-    const accent4 = '#f72585';
-    const accent5 = '#4cc9f0';
-    const palette = [accent1, accent5, accent4, accent3, accent2, '#ffb703', '#fb8500', '#2a9d8f'];
+    const accentMain = getComputedStyle(document.documentElement).getPropertyValue('--accent-primary').trim() || '#8a5a44';
+    const palette = [accentMain, '#a67b66', '#6b635e', '#b59e8d', '#8c837c', '#d1bfae', '#4a4440', '#c2a895'];
 
     // Charts
     if (typeof Chart !== 'undefined') {
@@ -2144,11 +2140,7 @@ function renderBorrowerLeaderboard() {
     }
 
     listEl.innerHTML = sorted.map((item, index) => {
-        let badge = '';
-        if (index === 0) badge = '🥇';
-        else if (index === 1) badge = '🥈';
-        else if (index === 2) badge = '🥉';
-        else badge = `<span class="rank-number">#${index + 1}</span>`;
+        const badge = `<span class="rank-number">#${index + 1}</span>`;
 
         return `
             <div class="leaderboard-item" style="cursor:default;">
@@ -2290,13 +2282,13 @@ function renderPeopleList(silent = false) {
                     style="padding:0.4rem 0.75rem; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--surface-color); color:var(--text-primary); font-size:0.9rem;" />
             </div>
             <div style="display:flex; gap:0.5rem; align-self:flex-end;">
-                <button class="btn btn-primary" style="background:#e05252; padding:0.4rem 1rem; font-size:0.85rem;" onclick="confirmCheckboxMerge()">✓ Merge Selected</button>
-                <button class="btn btn-secondary" style="padding:0.4rem 0.8rem; font-size:0.85rem;" onclick="clearPeopleSelection()">✕ Clear</button>
+                <button class="btn btn-primary" style="background:#c0384a; padding:0.4rem 1rem; font-size:0.85rem;" onclick="confirmCheckboxMerge()">Merge Selected</button>
+                <button class="btn btn-secondary" style="padding:0.4rem 0.8rem; font-size:0.85rem;" onclick="clearPeopleSelection()">Clear</button>
             </div>
         </div>
 
         <div style="margin-bottom: 0.5rem; font-size: 0.8rem; color: var(--text-secondary);">
-            ☑ Check rows to select duplicates, then type the correct names and click <strong>Merge Selected</strong>.
+            Select rows to merge duplicates, enter the canonical names, and click <strong>Merge Selected</strong>.
         </div>
 
         <table class="people-table">
@@ -2365,7 +2357,7 @@ window.savePersonRow = async function (index, originalName) {
     if (updated > 0) {
         await saveData();
         logActivity('book:edit', `Updated ${currentPeopleField} "${originalName}" → "${newName}" (${updated} books)`);
-        showToast(`✅ Updated ${updated} book(s) to "${newName}".`);
+        showToast(`Updated ${updated} book(s) to "${newName}"`);
         renderPeopleList();
         populateFilterDropdowns();
         renderBooks();
@@ -2418,7 +2410,7 @@ window.confirmMerge = async function (index, sourceName) {
     }
 
     await saveData();
-    showToast(`✅ Merged ${merged} book(s) from "${sourceName}" → "${targetName}".`);
+    showToast(`Merged ${merged} book(s) from "${sourceName}" to "${targetName}"`);
     renderPeopleList(true);
     applyFilters();
 };
@@ -2514,7 +2506,7 @@ window.confirmCheckboxMerge = async function () {
 
     await saveData();
     logActivity('book:edit', `Merged ${selectedNames.length} ${currentPeopleField} names → "${correctName}" (${totalMerged} books)`);
-    showToast(`✅ Merged ${totalMerged} book(s) → "${correctName}".`);
+    showToast(`Merged ${totalMerged} book(s) to "${correctName}"`);
     renderPeopleList(true);
     populateFilterDropdowns();
     applyFilters();
@@ -2553,30 +2545,30 @@ function renderLeaderboard(containerId, field, topN = 15) {
 // Settings Manager
 // ==========================================
 const THEMES = [
-    { id: 'light', name: '☀️ Mimir Light', bg: '#fcfaf8', surface: '#ffffff', accent: '#8a5a44' },
-    { id: 'dark', name: '🌙 Midnight Dark', bg: '#1a1817', surface: '#242120', accent: '#c28b72' },
-    { id: 'sepia', name: '📜 Antique Sepia', bg: '#f4ecd8', surface: '#e9dec1', accent: '#a65d3b' },
-    { id: 'nord', name: '❄️ Nordic Frost', bg: '#2e3440', surface: '#3b4252', accent: '#88c0d0' },
-    { id: 'forest', name: '🌿 Emerald Forest', bg: '#1b2b1f', surface: '#243328', accent: '#56a85f' },
-    { id: 'ocean', name: '🌊 Deep Ocean', bg: '#0d1b2a', surface: '#152233', accent: '#4d9de0' },
-    { id: 'crimson', name: '🔴 Velvet Crimson', bg: '#1c0f12', surface: '#2b1519', accent: '#c0384a' },
-    { id: 'purple', name: '🟣 Purple Night', bg: '#130d1f', surface: '#1e1430', accent: '#9d62d9' },
-    { id: 'rosegold', name: '🌸 Sakura Blossom', bg: '#fff5f7', surface: '#ffffff', accent: '#c96b7e' },
-    { id: 'cyber', name: '🎮 Cyberpunk', bg: '#000000', surface: '#121212', accent: '#f72585' },
-    { id: 'oasis', name: '🏝️ Desert Oasis', bg: '#e9edc9', surface: '#fefae0', accent: '#2a9d8f' },
-    { id: 'solarized', name: '🌅 Solarized', bg: '#002b36', surface: '#073642', accent: '#268bd2' },
-    { id: 'dracula', name: '🧛 Dracula', bg: '#282a36', surface: '#363948', accent: '#ff79c6' },
-    { id: 'tokyo', name: '🗼 Tokyo Night', bg: '#1a1b2e', surface: '#24253d', accent: '#7aa2f7' },
-    { id: 'lavender', name: '🪻 Lavender Mist', bg: '#f8f8ff', surface: '#ffffff', accent: '#9370db' },
-    { id: 'copper', name: '🧱 Copper Slate', bg: '#1c1c1c', surface: '#262626', accent: '#b87333' },
-    { id: 'teal-dark', name: '🐋 Deep Teal', bg: '#001219', surface: '#002129', accent: '#94d2bd' },
-    { id: 'ruby', name: '🍷 Royal Ruby', bg: '#1a0500', surface: '#2a0800', accent: '#d00000' },
-    { id: 'slate-blue', name: '🏔️ Slate Blue', bg: '#1e293b', surface: '#334155', accent: '#38bdf8' },
-    { id: 'gold-knight', name: '🏆 Golden Knight', bg: '#1a1817', surface: '#242120', accent: '#d4af37' },
-    { id: 'mint-fresh', name: '🍃 Mint Fresh', bg: '#f0fff4', surface: '#ffffff', accent: '#3eb489' },
-    { id: 'coffee-break', name: '☕ Coffee Break', bg: '#302b27', surface: '#3d3632', accent: '#a67c52' },
-    { id: 'void', name: '🌌 Eternal Void', bg: '#050505', surface: '#111111', accent: '#6366f1' },
-    { id: 'neon', name: '⚡ Neon Cyber', bg: '#0d0221', surface: '#1a0633', accent: '#00ff41' },
+    { id: 'light', name: 'Mimir Light', bg: '#fcfaf8', surface: '#ffffff', accent: '#8a5a44' },
+    { id: 'dark', name: 'Midnight Dark', bg: '#1a1817', surface: '#242120', accent: '#c28b72' },
+    { id: 'sepia', name: 'Antique Sepia', bg: '#f4ecd8', surface: '#e9dec1', accent: '#a65d3b' },
+    { id: 'nord', name: 'Nordic Frost', bg: '#2e3440', surface: '#3b4252', accent: '#88c0d0' },
+    { id: 'forest', name: 'Emerald Forest', bg: '#1b2b1f', surface: '#243328', accent: '#56a85f' },
+    { id: 'ocean', name: 'Deep Ocean', bg: '#0d1b2a', surface: '#152233', accent: '#4d9de0' },
+    { id: 'crimson', name: 'Velvet Crimson', bg: '#1c0f12', surface: '#2b1519', accent: '#c0384a' },
+    { id: 'purple', name: 'Purple Night', bg: '#130d1f', surface: '#1e1430', accent: '#9d62d9' },
+    { id: 'rosegold', name: 'Sakura Blossom', bg: '#fff5f7', surface: '#ffffff', accent: '#c96b7e' },
+    { id: 'cyber', name: 'Cyberpunk', bg: '#000000', surface: '#121212', accent: '#f72585' },
+    { id: 'oasis', name: 'Desert Oasis', bg: '#e9edc9', surface: '#fefae0', accent: '#2a9d8f' },
+    { id: 'solarized', name: 'Solarized', bg: '#002b36', surface: '#073642', accent: '#268bd2' },
+    { id: 'dracula', name: 'Dracula', bg: '#282a36', surface: '#363948', accent: '#ff79c6' },
+    { id: 'tokyo', name: 'Tokyo Night', bg: '#1a1b2e', surface: '#24253d', accent: '#7aa2f7' },
+    { id: 'lavender', name: 'Lavender Mist', bg: '#f8f8ff', surface: '#ffffff', accent: '#9370db' },
+    { id: 'copper', name: 'Copper Slate', bg: '#1c1c1c', surface: '#262626', accent: '#b87333' },
+    { id: 'teal-dark', name: 'Deep Teal', bg: '#001219', surface: '#002129', accent: '#94d2bd' },
+    { id: 'ruby', name: 'Royal Ruby', bg: '#1a0500', surface: '#2a0800', accent: '#d00000' },
+    { id: 'slate-blue', name: 'Slate Blue', bg: '#1e293b', surface: '#334155', accent: '#38bdf8' },
+    { id: 'gold-knight', name: 'Golden Knight', bg: '#1a1817', surface: '#242120', accent: '#d4af37' },
+    { id: 'mint-fresh', name: 'Mint Fresh', bg: '#f0fff4', surface: '#ffffff', accent: '#3eb489' },
+    { id: 'coffee-break', name: 'Coffee Break', bg: '#302b27', surface: '#3d3632', accent: '#a67c52' },
+    { id: 'void', name: 'Eternal Void', bg: '#050505', surface: '#111111', accent: '#6366f1' },
+    { id: 'neon', name: 'Neon Cyber', bg: '#0d0221', surface: '#1a0633', accent: '#00ff41' },
 ];
 
 const FONTS = [
@@ -2881,8 +2873,8 @@ window.flushAllBooks = async function () {
     if (!currentUser) return showToast('Login required.');
     if (!document.body.classList.contains('is-admin')) return showToast('Admin access required.');
 
-    if (!confirm('⚠️ WARNING: This will permanently delete ALL books from the collection.\n\nLending records will NOT be affected.\n\nAre you sure?')) return;
-    if (!confirm('🔴 FINAL CONFIRMATION: This action CANNOT be undone.\n\nType OK to proceed.')) return;
+    if (!confirm('Warning: This will permanently delete all books from the collection.\n\nLending records will not be affected.\n\nProceed?')) return;
+    if (!confirm('Final confirmation: This action cannot be undone.\n\nProceed to delete all books?')) return;
 
     try {
         showToast('Flushing all books...');
@@ -2896,7 +2888,7 @@ window.flushAllBooks = async function () {
         populateFilterDropdowns();
         renderBooks();
         logActivity('book:delete', `Flushed all ${count} books from catalog`);
-        showToast(`✅ All ${count} books have been deleted.`);
+        showToast(`Deleted ${count} books`);
     } catch (error) {
         console.error('Error flushing books:', error);
         showToast('Failed to flush books: ' + error.message);
@@ -3069,7 +3061,7 @@ function renderLendingTable(data, isActive) {
                 }
                 return '';
             })()}
-                                                ${(isActive && !b.returned) ? `<button class="btn-icon-tiny" title="Return this book" onclick="markReturned('${l.id}', '${escapeHTML(b.id)}')">↩️</button>` : ''}
+                                                ${(isActive && !b.returned) ? `<button class="btn-icon-tiny" title="Return this book" aria-label="Return this book" onclick="markReturned('${l.id}', '${escapeHTML(b.id)}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>` : ''}
                                             </div>
                                         </div>
                                     </div>`).join('')}
@@ -3356,7 +3348,7 @@ window.handleLendingCsvImport = function (e) {
             renderLendingPage();
             renderStats();
             renderBooks();
-            showToast(`✅ Imported ${toImport.length} records.${skipped > 0 ? ` ${skipped} duplicates skipped.` : ''}`);
+            showToast(`Imported ${toImport.length} records${skipped > 0 ? `. ${skipped} duplicates skipped` : ''}`);
         } catch (err) {
             console.error('Lending CSV import error:', err);
             showToast('Failed to import lending CSV: ' + err.message);
