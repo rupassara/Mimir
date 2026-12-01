@@ -1,0 +1,16 @@
+{
+  "name": "Mimir Home Library",
+  "short_name": "Mimir",
+  "description": "Personal bilingual home library catalog and lending tracker.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fcfaf8",
+  "theme_color": "#8a5a44",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%238a5a44'/><text y='.9em' x='50%' text-anchor='middle' font-size='65' fill='%23fcfaf8' font-family='Georgia, serif'>M</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}
