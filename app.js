@@ -63,7 +63,9 @@ let currentPage = 1;
 let currentTags = [];
 let isEditing = false;
 let suppressNextAddTabReset = false;
+let isBookFormDirty = false;
 let currentUser = null;
+let wishlist = [];
 let PAGE_SIZE = 24;
 let viewMode = 'both'; // both, eng, sin
 let lendings = [];
@@ -612,10 +614,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    // Tab Switching
+    // Tab Switching (with unsaved changes guard for Add/Edit Book)
     tabBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             const targetId = btn.dataset.target;
+            const addSection = document.getElementById('add-book');
+            const isLeavingAddForm = addSection && addSection.style.display !== 'none' && targetId !== 'add-book';
+
+            if (isLeavingAddForm && isBookFormDirty) {
+                if (!confirm('You have unsaved changes in the book form. Discard them?')) {
+                    return;
+                }
+                isBookFormDirty = false;
+            }
 
             tabBtns.forEach(t => t.classList.remove('active'));
             btn.classList.add('active');
@@ -651,6 +662,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                         lendDateEl.value = new Date().toISOString().split('T')[0];
                     }
                     renderLendingPage();
+                } else if (s.id === 'view-wishlist') {
+                    renderWishlist();
                 }
             });
         });
@@ -838,6 +851,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             toggleCategoryMgmtModal(false);
             toggleUserMgmtModal(false);
             if (typeof toggleActivityLogModal === 'function') toggleActivityLogModal(false);
+            if (typeof toggleRandomBookModal === 'function') toggleRandomBookModal(false);
+            if (typeof toggleDuplicatesModal === 'function') toggleDuplicatesModal(false);
             const lendingResults = document.getElementById('lending-search-results');
             if (lendingResults) lendingResults.style.display = 'none';
         }
@@ -852,14 +867,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
-    // Grid Delegate clicks for Edit
+    // Grid Delegate clicks for Edit & Copy
     booksGrid.addEventListener('click', (e) => {
         const editBtn = e.target.closest('.edit-book-btn');
         if (editBtn) {
             const id = parseInt(editBtn.dataset.id, 10);
             startEditMode(id);
+            return;
+        }
+        const copyBtn = e.target.closest('.card-copy-btn');
+        if (copyBtn) {
+            const id = parseInt(copyBtn.dataset.id, 10);
+            copyBookDetails(id);
         }
     });
+
+    // Track unsaved changes in Add/Edit form
+    addBookForm.addEventListener('input', () => { isBookFormDirty = true; });
+    addBookForm.addEventListener('change', () => { isBookFormDirty = true; });
 
     // Form Interactions
     formCancelBtn.addEventListener('click', () => {
@@ -872,6 +897,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     addBookForm.addEventListener('submit', async (e) => {
         e.preventDefault();
 
+        const seriesName = (document.getElementById('book-series')?.value || '').trim();
+        const volumeNum = (document.getElementById('book-volume')?.value || '').trim();
+        const cleanTags = currentTags.filter(t => !t.toLowerCase().startsWith('series:'));
+        if (seriesName) {
+            cleanTags.push(`series:${seriesName}${volumeNum ? ` #${volumeNum}` : ''}`);
+        }
+
         const bookData = {
             name: document.getElementById('book-name').value.trim(),
             sinhalaName: document.getElementById('book-sinhala-name').value.trim(),
@@ -881,7 +913,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             translatorSinhala: document.getElementById('book-translator-sinhala').value.trim(),
             language: document.getElementById('book-language').value,
             category: document.getElementById('book-category').value,
-            tags: [...currentTags]
+            tags: cleanTags
         };
 
         if (isEditing) {
@@ -890,7 +922,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (index !== -1) {
                 books[index] = { ...books[index], ...bookData };
             }
-            showToast(`"${bookData.name}" updated successfully!`);
+            showToast(`"${bookData.name}" updated`);
             logActivity('book:edit', `Edited book "${bookData.name}" (ID: ${id})`);
         } else {
             // Duplicate detection
@@ -898,12 +930,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 b.name.toLowerCase() === bookData.name.toLowerCase() &&
                 (b.author || '').toLowerCase() === (bookData.author || '').toLowerCase()
             );
-            if (duplicate && !confirm(`⚠️ A book with the same title and author already exists (ID: ${duplicate.id}).\n\nDo you still want to add this?`)) {
+            if (duplicate && !confirm(`A book with the same title and author already exists (ID: ${duplicate.id}).\n\nDo you still want to add it?`)) {
                 return;
             }
             bookData.id = generateId();
             books.push(bookData);
-            showToast(`"${bookData.name}" added successfully!`);
+            showToast(`"${bookData.name}" added`);
             logActivity('book:add', `Added book "${bookData.name}" (ID: ${bookData.id})`);
         }
 
@@ -915,16 +947,37 @@ document.addEventListener('DOMContentLoaded', async () => {
         tabBtns[0].click();
     });
 
-    // Initialize Autocomplete for Book Form
+    // Initialize Autocomplete for Book Form + Sinhala Auto-Fill
     setupAutocomplete('book-name', 'name', 'autocomplete-bookname');
-    setupAutocomplete('book-author', 'author', 'autocomplete-author');
+    setupAutocomplete('book-author', 'author', 'autocomplete-author', (val) => autoFillPersonSinhala('author', val));
     setupAutocomplete('book-author-sinhala', 'authorSinhala', 'autocomplete-author-sinhala');
-    setupAutocomplete('book-translator', 'translator', 'autocomplete-translator');
+    setupAutocomplete('book-translator', 'translator', 'autocomplete-translator', (val) => autoFillPersonSinhala('translator', val));
     setupAutocomplete('book-translator-sinhala', 'translatorSinhala', 'autocomplete-translator-sinhala');
     setupAutocomplete('book-tags-input', 'tags', 'autocomplete-tags', (val) => {
         addTag(val);
         tagsInput.value = '';
     });
+
+    // Blur auto-fill for Sinhala Author/Translator & Auto-Detect Language
+    const authorInputEl = document.getElementById('book-author');
+    if (authorInputEl) authorInputEl.addEventListener('blur', () => autoFillPersonSinhala('author', authorInputEl.value));
+    const translatorInputEl = document.getElementById('book-translator');
+    if (translatorInputEl) translatorInputEl.addEventListener('blur', () => autoFillPersonSinhala('translator', translatorInputEl.value));
+
+    const sinNameInputEl = document.getElementById('book-sinhala-name');
+    const engNameInputEl = document.getElementById('book-name');
+    const langSelectEl = document.getElementById('book-language');
+    const autoDetectBookLanguage = () => {
+        if (!langSelectEl || langSelectEl.value) return;
+        const hasSinhala = /[\u0D80-\u0DFF]/.test((sinNameInputEl?.value || '') + (engNameInputEl?.value || ''));
+        if (hasSinhala && [...langSelectEl.options].some(o => o.value === 'Sinhala')) {
+            langSelectEl.value = 'Sinhala';
+        } else if (engNameInputEl?.value.trim() && [...langSelectEl.options].some(o => o.value === 'English')) {
+            langSelectEl.value = 'English';
+        }
+    };
+    if (sinNameInputEl) sinNameInputEl.addEventListener('blur', autoDetectBookLanguage);
+    if (engNameInputEl) engNameInputEl.addEventListener('blur', autoDetectBookLanguage);
 
     // Language Toggle logic
     const langBtns = document.querySelectorAll('.lang-btn');
@@ -973,9 +1026,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (lendingSelectedBooks.length === 0) return showToast("Select at least one book.");
 
             const lendDateVal = document.getElementById('lend-date').value || new Date().toISOString().split('T')[0];
+            const dueDateVal = document.getElementById('lend-due-date')?.value || null;
             const record = {
                 borrower: document.getElementById('lendee-name').value.trim(),
                 lendDate: lendDateVal,
+                returnDate: dueDateVal,
                 books: lendingSelectedBooks.map(b => ({ id: b.id, name: b.name })),
                 status: 'lent'
             };
@@ -1307,8 +1362,16 @@ function renderPage() {
         const sinFirst = currentSettings.bilingualPrecedence === 'sin-first';
 
         booksGrid.innerHTML = pageItems.map(book => {
-            const tagsHtml = (book.tags || []).length > 0 ?
-                `<div class="book-tags">${book.tags.map(t => `<span class="book-tag-chip clickable" data-filter-type="tag" data-filter-value="${escapeHTML(t)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>${escapeHTML(t)}</span>`).join('')}</div>`
+            const rawTags = book.tags || [];
+            const seriesTag = rawTags.find(t => t.toLowerCase().startsWith('series:'));
+            const displayTags = rawTags.filter(t => !t.toLowerCase().startsWith('series:'));
+
+            const seriesHtml = seriesTag
+                ? `<div class="series-badge">${escapeHTML(seriesTag.replace(/^series:/i, 'Series: '))}</div>`
+                : '';
+
+            const tagsHtml = displayTags.length > 0 ?
+                `<div class="book-tags">${displayTags.map(t => `<span class="book-tag-chip clickable" data-filter-type="tag" data-filter-value="${escapeHTML(t)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>${escapeHTML(t)}</span>`).join('')}</div>`
                 : '';
 
             const isSin = viewMode === 'sin';
@@ -1375,6 +1438,7 @@ function renderPage() {
                 </div>
                 <div class="book-main">
                     ${titleDisplay}
+                    ${seriesHtml}
                 </div>
                 <div class="book-author">${authorDisplay}</div>
                 ${translatorHtml}
@@ -1385,6 +1449,9 @@ function renderPage() {
                     </div>
                 </div>
                 ${isEng ? '' : tagsHtml}
+                <button type="button" class="card-copy-btn" data-id="${book.id}" title="Copy book details" aria-label="Copy book details">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
                 ${currentUser ? `
                 <button class="edit-book-btn" data-id="${book.id}" title="Edit Book">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.121a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
@@ -1700,9 +1767,31 @@ function startEditMode(id) {
     document.getElementById('book-language').value = book.language || '';
     document.getElementById('book-category').value = book.category || '';
 
-    // Populate tags
-    currentTags = [...(book.tags || [])];
+    // Populate series & tags
+    const rawTags = book.tags || [];
+    const seriesTag = rawTags.find(t => t.toLowerCase().startsWith('series:'));
+    const seriesInput = document.getElementById('book-series');
+    const volumeInput = document.getElementById('book-volume');
+    if (seriesInput && volumeInput) {
+        if (seriesTag) {
+            const rawVal = seriesTag.replace(/^series:/i, '').trim();
+            const match = rawVal.match(/^(.*?)\s*#(\d+)$/);
+            if (match) {
+                seriesInput.value = match[1].trim();
+                volumeInput.value = match[2];
+            } else {
+                seriesInput.value = rawVal;
+                volumeInput.value = '';
+            }
+        } else {
+            seriesInput.value = '';
+            volumeInput.value = '';
+        }
+    }
+
+    currentTags = rawTags.filter(t => !t.toLowerCase().startsWith('series:'));
     renderTags();
+    isBookFormDirty = false;
 
     // Feature 19: Lending History per Book
     const historySection = document.getElementById('lending-history-section');
@@ -1757,6 +1846,12 @@ function resetForm() {
 
     currentTags = [];
     renderTags();
+    isBookFormDirty = false;
+
+    const seriesInput = document.getElementById('book-series');
+    const volumeInput = document.getElementById('book-volume');
+    if (seriesInput) seriesInput.value = '';
+    if (volumeInput) volumeInput.value = '';
 
     // Hide delete button
     const deleteBtn = document.getElementById('delete-book-btn');
@@ -2116,6 +2211,9 @@ function renderStats() {
 
     // Lending Stats
     renderLendingSummaryStats();
+
+    // Annual Library Summary
+    if (typeof renderYearInReview === 'function') renderYearInReview();
 }
 
 function renderBorrowerLeaderboard() {
@@ -2364,55 +2462,6 @@ window.savePersonRow = async function (index, originalName) {
     } else {
         showToast('No books found for that person to update.');
     }
-};
-
-// ==========================================
-// People Manager — Merge
-// ==========================================
-window.showMergePanel = function (index, name) {
-    // Hide any other open merge panels first
-    document.querySelectorAll('[id^="merge-panel-"]').forEach(el => el.style.display = 'none');
-    const panel = document.getElementById(`merge-panel-${index}`);
-    if (panel) panel.style.display = 'table-row';
-};
-
-window.hideMergePanel = function (index) {
-    const panel = document.getElementById(`merge-panel-${index}`);
-    if (panel) panel.style.display = 'none';
-};
-
-window.confirmMerge = async function (index, sourceName) {
-    const targetSelect = document.getElementById(`merge-target-${index}`);
-    const targetName = targetSelect ? targetSelect.value : null;
-
-    if (!targetName || targetName === sourceName) {
-        showToast('Please select a different target name to merge into.');
-        return;
-    }
-
-    // Find Sinhala name of target (use the target's sinhalaName if it has one)
-    const sinhalaKey = `${currentPeopleField}Sinhala`;
-    const targetBook = books.find(b => (b[currentPeopleField] || '').trim() === targetName);
-    const targetSinhala = (targetBook && targetBook[sinhalaKey]) || '';
-
-    let merged = 0;
-    books.forEach(book => {
-        if ((book[currentPeopleField] || '').trim() === sourceName) {
-            book[currentPeopleField] = targetName;
-            if (targetSinhala) book[sinhalaKey] = targetSinhala;
-            merged++;
-        }
-    });
-
-    if (merged === 0) {
-        showToast('Nothing to merge.');
-        return;
-    }
-
-    await saveData();
-    showToast(`Merged ${merged} book(s) from "${sourceName}" to "${targetName}"`);
-    renderPeopleList(true);
-    applyFilters();
 };
 
 // ==========================================
@@ -2902,6 +2951,7 @@ window.resetLendingForm = function () {
     if (form) form.reset();
     lendingSelectedBooks = [];
     renderLendingBooks();
+    document.querySelectorAll('.duration-chip').forEach(c => c.classList.remove('active'));
     const lendDateEl = document.getElementById('lend-date');
     if (lendDateEl) {
         lendDateEl.value = new Date().toISOString().split('T')[0];
@@ -3965,3 +4015,331 @@ window.printCatalog = function () {
 };
 
 
+
+
+// ==========================================
+// Home Library Enhancements (v2.4)
+// ==========================================
+
+function autoFillPersonSinhala(field, englishName) {
+    const clean = (englishName || '').trim().toLowerCase();
+    if (!clean) return;
+    const sinInputId = field === 'author' ? 'book-author-sinhala' : 'book-translator-sinhala';
+    const sinKey = field === 'author' ? 'authorSinhala' : 'translatorSinhala';
+    const sinInput = document.getElementById(sinInputId);
+    if (!sinInput || sinInput.value.trim()) return;
+
+    const match = books.find(b => (b[field] || '').trim().toLowerCase() === clean && (b[sinKey] || '').trim());
+    if (match) {
+        sinInput.value = match[sinKey].trim();
+    }
+}
+
+function copyBookDetails(id) {
+    const book = books.find(b => b.id === id);
+    if (!book) return;
+    const titlePart = book.sinhalaName ? `${book.name} (${book.sinhalaName})` : book.name;
+    const authorPart = book.authorSinhala ? `${book.author} (${book.authorSinhala})` : book.author;
+    const text = `${titlePart} — ${authorPart} [#${String(book.id).padStart(4, '0')}]`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Copied book details'));
+    } else {
+        showToast(text);
+    }
+}
+
+// Random Book Picker
+window.toggleRandomBookModal = function (show) {
+    const modal = document.getElementById('random-book-modal');
+    if (modal) modal.style.display = show ? 'flex' : 'none';
+};
+
+window.pickRandomBook = function () {
+    const pool = filteredBooks.length > 0 ? filteredBooks : books;
+    if (pool.length === 0) return showToast('No books available to pick');
+
+    const book = pool[Math.floor(Math.random() * pool.length)];
+    const isLent = lendings.some(l => l.status === 'lent' && Array.isArray(l.books) && l.books.some(lb => String(lb.id) === String(book.id) && !lb.returned));
+    const body = document.getElementById('random-book-body');
+    if (body) {
+        body.innerHTML = `
+            <div style="padding:1rem; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-color);">
+                <div style="font-size:0.8rem; color:var(--text-secondary); font-variant-numeric:tabular-nums;">#${String(book.id).padStart(4, '0')} · ${escapeHTML(book.category)} · ${isLent ? 'Currently Lent Out' : 'Available'}</div>
+                <div style="font-family:var(--font-heading); font-size:1.3rem; font-weight:600; margin-top:0.4rem;">${escapeHTML(book.name)}</div>
+                ${book.sinhalaName ? `<div lang="si" style="font-size:1.05rem; color:var(--text-secondary); margin-top:0.25rem;">${escapeHTML(book.sinhalaName)}</div>` : ''}
+                <div style="font-size:0.9rem; margin-top:0.75rem; color:var(--text-primary);">By ${escapeHTML(book.author)}${book.authorSinhala ? ` (${escapeHTML(book.authorSinhala)})` : ''}</div>
+            </div>
+        `;
+    }
+    window.toggleRandomBookModal(true);
+};
+
+// Lending Duration Preset Chips
+window.setLendingDuration = function (days, btnEl) {
+    const lendDateEl = document.getElementById('lend-date');
+    const dueDateEl = document.getElementById('lend-due-date');
+    if (!dueDateEl) return;
+
+    const baseDate = lendDateEl && lendDateEl.value ? new Date(lendDateEl.value) : new Date();
+    baseDate.setDate(baseDate.getDate() + days);
+    dueDateEl.value = baseDate.toISOString().split('T')[0];
+
+    document.querySelectorAll('.duration-chip').forEach(c => c.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+};
+
+// Wishlist ("Books to Buy")
+function loadWishlist() {
+    try {
+        wishlist = JSON.parse(localStorage.getItem('mimir_wishlist') || '[]');
+    } catch (e) {
+        wishlist = [];
+    }
+}
+
+function saveWishlist() {
+    localStorage.setItem('mimir_wishlist', JSON.stringify(wishlist));
+}
+
+function renderWishlist() {
+    loadWishlist();
+    const container = document.getElementById('wishlist-container');
+    if (!container) return;
+
+    if (wishlist.length === 0) {
+        container.innerHTML = '<p class="empty-state">Your wishlist is empty. Add books you plan to buy or borrow.</p>';
+        return;
+    }
+
+    container.innerHTML = wishlist.map(item => `
+        <div class="wishlist-item">
+            <div>
+                <div style="font-weight:600; font-size:1rem;">${escapeHTML(item.title)}</div>
+                <div class="wishlist-meta">
+                    ${item.author ? `By ${escapeHTML(item.author)}` : 'Unknown author'}
+                    ${item.price ? ` · Est. ${escapeHTML(item.price)}` : ''}
+                    ${item.notes ? ` · ${escapeHTML(item.notes)}` : ''}
+                </div>
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                ${currentUser ? `<button type="button" class="btn btn-primary" style="font-size:0.8rem; padding:0.4rem 0.75rem;" onclick="moveWishlistToLibrary('${item.id}')">Move to Library</button>` : ''}
+                <button type="button" class="btn btn-secondary" style="font-size:0.8rem; padding:0.4rem 0.75rem;" onclick="removeWishlistItem('${item.id}')">Remove</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+window.handleAddWishlist = function (e) {
+    e.preventDefault();
+    loadWishlist();
+    const title = (document.getElementById('wish-title')?.value || '').trim();
+    const author = (document.getElementById('wish-author')?.value || '').trim();
+    const price = (document.getElementById('wish-price')?.value || '').trim();
+    const notes = (document.getElementById('wish-notes')?.value || '').trim();
+    if (!title) return;
+
+    wishlist.unshift({
+        id: String(Date.now()),
+        title,
+        author,
+        price,
+        notes,
+        addedAt: new Date().toISOString()
+    });
+    saveWishlist();
+    document.getElementById('add-wishlist-form')?.reset();
+    renderWishlist();
+    showToast(`Added "${title}" to wishlist`);
+};
+
+window.removeWishlistItem = function (id) {
+    loadWishlist();
+    wishlist = wishlist.filter(w => w.id !== id);
+    saveWishlist();
+    renderWishlist();
+    showToast('Removed from wishlist');
+};
+
+window.moveWishlistToLibrary = function (id) {
+    loadWishlist();
+    const item = wishlist.find(w => w.id === id);
+    if (!item) return;
+
+    const addTab = document.querySelector('.tab-btn[data-target="add-book"]');
+    if (addTab) addTab.click();
+
+    const nameEl = document.getElementById('book-name');
+    const sinEl = document.getElementById('book-sinhala-name');
+    const authorEl = document.getElementById('book-author');
+    const isSin = /[\u0D80-\u0DFF]/.test(item.title);
+    if (isSin && sinEl) sinEl.value = item.title;
+    else if (nameEl) nameEl.value = item.title;
+    if (authorEl && item.author) authorEl.value = item.author;
+
+    wishlist = wishlist.filter(w => w.id !== id);
+    saveWishlist();
+    showToast('Pre-filled book details from wishlist');
+};
+
+// Full JSON Backup & Restore
+window.exportFullBackup = function () {
+    loadWishlist();
+    const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        books,
+        lendings,
+        wishlist,
+        settings: currentSettings
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mimir_backup_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Full JSON backup downloaded');
+};
+
+window.restoreFullBackup = function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+        try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.books)) throw new Error('Invalid backup format');
+            if (!confirm(`Restore ${data.books.length} books and ${(data.lendings || []).length} lending records from backup?\n\nThis will overwrite local data.`)) {
+                return;
+            }
+            books = data.books;
+            if (Array.isArray(data.lendings)) {
+                lendings = data.lendings;
+                saveLendingsToLocalStorage();
+            }
+            if (Array.isArray(data.wishlist)) {
+                wishlist = data.wishlist;
+                saveWishlist();
+            }
+            if (data.settings && typeof data.settings === 'object') {
+                currentSettings = { ...currentSettings, ...data.settings };
+                saveSettings();
+                applySettings();
+            }
+            await saveData();
+            populateFilterDropdowns();
+            renderBooks();
+            showToast('Backup restored');
+        } catch (err) {
+            console.error('Backup restore failed:', err);
+            showToast('Failed to restore backup: ' + err.message);
+        } finally {
+            e.target.value = '';
+        }
+    };
+    reader.readAsText(file);
+};
+
+// Duplicate Book Checker
+window.toggleDuplicatesModal = function (show) {
+    const modal = document.getElementById('duplicates-modal');
+    if (modal) modal.style.display = show ? 'flex' : 'none';
+};
+
+window.openDuplicatesModal = function () {
+    const container = document.getElementById('duplicates-container');
+    if (!container) return;
+
+    const groups = {};
+    books.forEach(b => {
+        const keyEng = (b.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const keySin = b.sinhalaName ? normalizeSinhala(b.sinhalaName).replace(/\s+/g, '') : '';
+        const key = keyEng || keySin;
+        if (!key) return;
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(b);
+    });
+
+    const dupGroups = Object.values(groups).filter(g => g.length > 1);
+    if (dupGroups.length === 0) {
+        container.innerHTML = '<p class="empty-state">No duplicate titles detected in your collection.</p>';
+    } else {
+        container.innerHTML = dupGroups.map(group => `
+            <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); padding:0.85rem; margin-bottom:0.75rem; background:var(--bg-color);">
+                <div style="font-weight:600; margin-bottom:0.5rem;">${escapeHTML(group[0].name)} (${group.length} copies)</div>
+                ${group.map(b => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:0.35rem 0; border-top:1px solid var(--border-color); font-size:0.85rem;">
+                        <span>#${String(b.id).padStart(4, '0')} · ${escapeHTML(b.author)} · ${escapeHTML(b.category)}</span>
+                        ${currentUser ? `<button type="button" class="btn btn-secondary" style="padding:0.25rem 0.6rem; font-size:0.75rem;" onclick="toggleDuplicatesModal(false); startEditMode(${b.id});">Edit</button>` : ''}
+                    </div>
+                `).join('')}
+            </div>
+        `).join('');
+    }
+    window.toggleDuplicatesModal(true);
+};
+
+// Annual Library Summary ("Year in Review")
+window.renderYearInReview = function (selectedYear = null) {
+    const yearSelect = document.getElementById('stats-year-select');
+    const container = document.getElementById('stat-year-review');
+    if (!container) return;
+
+    const currentYear = String(new Date().getFullYear());
+    const yearsSet = new Set([currentYear]);
+    lendings.forEach(l => {
+        const d = l.lendDate || l.created_at;
+        if (d && /^\d{4}/.test(d)) yearsSet.add(d.slice(0, 4));
+    });
+    const years = [...yearsSet].sort((a, b) => b.localeCompare(a));
+
+    const activeYear = selectedYear || (yearSelect && yearSelect.value) || currentYear;
+    if (yearSelect) {
+        yearSelect.innerHTML = years.map(y => `<option value="${y}" ${y === activeYear ? 'selected' : ''}>${y}</option>`).join('');
+    }
+
+    const yearLendings = lendings.filter(l => (l.lendDate || l.created_at || '').startsWith(activeYear));
+    let booksLentCount = 0;
+    const bookCounts = {};
+    const borrowerCounts = {};
+
+    yearLendings.forEach(l => {
+        const items = Array.isArray(l.books) ? l.books : [];
+        booksLentCount += items.length;
+        if (l.borrower) borrowerCounts[l.borrower] = (borrowerCounts[l.borrower] || 0) + items.length;
+        items.forEach(b => {
+            const label = b.name || `#${b.id}`;
+            bookCounts[label] = (bookCounts[label] || 0) + 1;
+        });
+    });
+
+    const topBook = Object.entries(bookCounts).sort((a, b) => b[1] - a[1])[0];
+    const topBorrower = Object.entries(borrowerCounts).sort((a, b) => b[1] - a[1])[0];
+
+    container.innerHTML = `
+        <div class="stat-card" style="background:var(--surface); border:1px solid var(--border-color); padding:1rem; border-radius:10px; text-align:center;">
+            <div style="font-size:0.8rem; color:var(--text-secondary);">Books in Catalog</div>
+            <div style="font-size:1.75rem; font-weight:600; color:var(--accent-primary); margin-top:0.25rem;">${books.length}</div>
+        </div>
+        <div class="stat-card" style="background:var(--surface); border:1px solid var(--border-color); padding:1rem; border-radius:10px; text-align:center;">
+            <div style="font-size:0.8rem; color:var(--text-secondary);">Books Lent in ${escapeHTML(activeYear)}</div>
+            <div style="font-size:1.75rem; font-weight:600; color:var(--accent-primary); margin-top:0.25rem;">${booksLentCount}</div>
+        </div>
+        <div class="stat-card" style="background:var(--surface); border:1px solid var(--border-color); padding:1rem; border-radius:10px; text-align:center;">
+            <div style="font-size:0.8rem; color:var(--text-secondary);">Most Borrowed Book</div>
+            <div style="font-size:0.95rem; font-weight:600; margin-top:0.5rem;">${topBook ? `${escapeHTML(topBook[0])} (${topBook[1]})` : 'No loans'}</div>
+        </div>
+        <div class="stat-card" style="background:var(--surface); border:1px solid var(--border-color); padding:1rem; border-radius:10px; text-align:center;">
+            <div style="font-size:0.8rem; color:var(--text-secondary);">Top Borrower</div>
+            <div style="font-size:0.95rem; font-weight:600; margin-top:0.5rem;">${topBorrower ? `${escapeHTML(topBorrower[0])} (${topBorrower[1]})` : 'No loans'}</div>
+        </div>
+    `;
+};
+
+// PWA Service Worker Registration
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => { /* ignore in non-HTTPS local dev */ });
+    });
+}

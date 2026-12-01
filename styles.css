@@ -20,6 +20,7 @@
     --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
     --shadow-lg: 0 12px 24px rgba(0, 0, 0, 0.08);
 
+    --radius-sm: 4px;
     --radius-md: 8px;
     --radius-lg: 12px;
     --radius-xl: 16px;
@@ -1619,23 +1620,6 @@ select:focus {
     filter: brightness(1.2);
 }
 
-/* Language Toggle Styling */
-.lang-btn {
-    border: none;
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-    border-radius: var(--radius-sm);
-    transition: color 0.2s ease, background-color 0.2s ease;
-    font-weight: 500;
-}
-
-.lang-btn.active {
-    background: var(--surface-color);
-    color: var(--accent-primary);
-    box-shadow: var(--shadow-sm);
-}
-
 .sinhala-meta {
     font-size: 0.8rem;
     opacity: 0.7;
@@ -3087,4 +3071,163 @@ input[type="text"], input[type="password"], input[type="number"], input[type="da
 input[type="text"]:focus, input[type="password"]:focus, input[type="number"]:focus, input[type="date"]:focus, select:focus, textarea:focus {
     border-color: var(--accent-primary);
     outline: none;
+}
+
+
+/* =========================================================================
+   Home Library Features & Print Layout
+   ========================================================================= */
+
+/* Card Copy Button */
+.card-copy-btn {
+    position: absolute;
+    bottom: 12px;
+    right: 48px;
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    box-shadow: var(--shadow-sm);
+}
+.book-card:hover .card-copy-btn,
+.card-copy-btn:focus-visible {
+    opacity: 1;
+}
+.card-copy-btn:hover {
+    color: var(--accent-primary);
+    border-color: var(--accent-primary);
+}
+.books-list .card-copy-btn,
+.books-compact .card-copy-btn {
+    position: static;
+    opacity: 1;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+}
+
+/* Series Badge */
+.series-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--accent-primary);
+    background: var(--accent-light);
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    margin-top: 4px;
+    width: fit-content;
+}
+
+/* Lending Duration Preset Chips */
+.duration-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+.duration-chip {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+.duration-chip:hover,
+.duration-chip.active {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    background: var(--accent-light);
+}
+
+/* Wishlist Rows */
+.wishlist-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--surface-color);
+    flex-wrap: wrap;
+}
+.wishlist-meta {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    margin-top: 4px;
+}
+
+/* Year in Review Grid */
+.year-review-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+}
+
+/* Print-Friendly Shelf List */
+@media print {
+    body {
+        background: #ffffff !important;
+        color: #111111 !important;
+        padding: 0 !important;
+    }
+    .app-header,
+    .search-bar-container,
+    .filters-container,
+    .mobile-filters-toggle,
+    .pagination-container,
+    .mobile-bottom-nav,
+    #scroll-to-top-btn,
+    .toast-container,
+    .edit-book-btn,
+    .card-copy-btn,
+    .modal-overlay {
+        display: none !important;
+    }
+    .app-container,
+    .main-content {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .books-grid,
+    .books-list,
+    .books-compact {
+        display: block !important;
+    }
+    .book-card {
+        break-inside: avoid;
+        box-shadow: none !important;
+        border: none !important;
+        border-bottom: 1px solid #cccccc !important;
+        border-radius: 0 !important;
+        padding: 8px 4px !important;
+        margin: 0 !important;
+        display: grid !important;
+        grid-template-columns: 64px 2fr 1.5fr 1fr;
+        gap: 12px;
+        align-items: baseline;
+    }
+    .book-card::before {
+        display: none !important;
+    }
+    .book-tags,
+    .book-translator-row:empty {
+        display: none !important;
+    }
 }
